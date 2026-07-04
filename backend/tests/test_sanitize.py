@@ -25,3 +25,29 @@ def test_sanitize_strips_untrusted_iframe():
     html = '<iframe src="https://evil.example.com/x"></iframe>'
     result = sanitize_html(html)
     assert "evil.example.com" not in result
+
+
+def test_sanitize_strips_iframe_with_decoy_trusted_substring():
+    """A trusted hostname appearing only in a query string must not fool the filter."""
+    html = '<iframe src="https://evil.com/?x=www.youtube.com"></iframe>'
+    result = sanitize_html(html)
+    assert "evil.com" not in result
+
+
+def test_sanitize_strips_unclosed_untrusted_iframe():
+    """An iframe with no closing tag must still be stripped, not auto-balanced through."""
+    html = '<p>before</p><iframe src="https://evil.com/malicious">'
+    result = sanitize_html(html)
+    assert "evil.com" not in result
+
+
+def test_sanitize_strips_nested_untrusted_iframe_inside_trusted_one():
+    """A nested untrusted iframe must not ride through inside a trusted outer iframe."""
+    html = (
+        '<iframe src="https://www.youtube.com/embed/1">'
+        '<iframe src="https://evil.example.com/x"></iframe>'
+        "</iframe>"
+    )
+    result = sanitize_html(html)
+    assert "evil.example.com" not in result
+    assert "youtube.com" in result
