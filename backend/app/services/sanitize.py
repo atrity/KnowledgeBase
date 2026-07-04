@@ -91,8 +91,16 @@ class _IframeFilter(HTMLParser):
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag.lower() == "iframe":
-            if self._iframe_is_trusted(attrs) and not self._is_suppressed():
-                self._out.append(self.get_starttag_text() or "")
+            # Real browsers do NOT treat "<iframe .../>" as self-closing; the
+            # trailing slash is ignored as a parse error and the iframe stays
+            # open until a literal "</iframe>" or EOF, trapping everything
+            # after it as (non-rendered) fallback content. Legitimate video
+            # embeds never use this self-closing form, so rather than trying
+            # to correctly honor trust for a syntax real embeds don't need,
+            # we universally suppress it: push an untrusted entry onto the
+            # stack (so following content stays suppressed until a real
+            # closing tag/EOF) and never emit the tag itself.
+            self._iframe_stack.append(False)
             return
         if self._is_suppressed():
             return

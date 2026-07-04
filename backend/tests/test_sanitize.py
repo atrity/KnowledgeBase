@@ -70,3 +70,30 @@ def test_sanitize_strips_trailing_content_after_nested_trusted_iframe_inside_unt
     assert "youtube.com" not in result
     assert "<a" not in result
     assert "<iframe" not in result
+
+
+def test_sanitize_strips_trailing_content_after_selfclosing_untrusted_iframe():
+    """A self-closing "<iframe ... />" is NOT treated as self-closing by real
+    browsers -- the trailing slash is ignored and the iframe stays open,
+    trapping everything after it until a literal closing tag or EOF. Trailing
+    markup (e.g. a phishing link) must not escape that suppression boundary."""
+    html = (
+        '<iframe src="https://evil.com/malicious" />'
+        '<a href="https://phishing-evil.com/">Urgent verify account</a>'
+    )
+    result = sanitize_html(html)
+    assert "phishing-evil.com" not in result
+    assert "Urgent verify account" not in result
+    assert "evil.com" not in result
+    assert "<a" not in result
+    assert "<iframe" not in result
+
+
+def test_sanitize_allows_trusted_video_iframe_not_selfclosing_form():
+    """Legitimate video embeds use the normal open/close form, not the
+    self-closing syntax, and must remain unaffected by universally
+    suppressing self-closing "<iframe />" tags."""
+    html = '<iframe src="https://www.youtube.com/embed/abc123"></iframe>'
+    result = sanitize_html(html)
+    assert "iframe" in result
+    assert "youtube.com" in result
