@@ -17,6 +17,7 @@ passlib = { extras = ["argon2"], version = "^1.7" }
 nh3 = "^0.2"
 boto3 = "^1.35"
 python-multipart = "^0.0.12"
+email-validator = "^2.3.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.3"
