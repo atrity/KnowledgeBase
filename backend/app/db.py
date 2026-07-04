@@ -1,6 +1,7 @@
 from collections.abc import Generator
 from sqlmodel import SQLModel, Session, create_engine
 from app.config import get_settings
+from app.models import User, Role, UserRole  # noqa: F401
 
 settings = get_settings()
 engine = create_engine(settings.database_url, echo=False)
