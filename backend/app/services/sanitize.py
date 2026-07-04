@@ -49,8 +49,19 @@ class _IframeFilter(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=False)
         self._out: list[str] = []
-        # Stack of booleans: True while inside an iframe element we are dropping.
-        self._skip_depth = 0
+        # Stack with one entry per currently-open <iframe>, holding whether
+        # THAT iframe (by itself, ignoring ancestors) was trusted. Using a
+        # stack instead of a flat counter means a nested trusted iframe's
+        # closing tag can never accidentally cancel out an ancestor
+        # untrusted iframe's suppression -- each level pops exactly its own
+        # entry.
+        self._iframe_stack: list[bool] = []
+
+    def _is_suppressed(self) -> bool:
+        # Content is suppressed whenever we are nested inside ANY untrusted
+        # iframe, even if the innermost iframe on the stack is itself
+        # trusted -- the whole subtree lies inside the untrusted boundary.
+        return any(not trusted for trusted in self._iframe_stack)
 
     def _iframe_is_trusted(self, attrs: list[tuple[str, str | None]]) -> bool:
         src = None
@@ -68,37 +79,42 @@ class _IframeFilter(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag.lower() == "iframe":
-            if self._iframe_is_trusted(attrs):
+            trusted = self._iframe_is_trusted(attrs)
+            suppressed_by_ancestor = self._is_suppressed()
+            self._iframe_stack.append(trusted)
+            if trusted and not suppressed_by_ancestor:
                 self._out.append(self.get_starttag_text() or "")
-            else:
-                self._skip_depth += 1
             return
-        if self._skip_depth:
+        if self._is_suppressed():
             return
         self._out.append(self.get_starttag_text() or "")
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag.lower() == "iframe":
-            if self._iframe_is_trusted(attrs):
+            if self._iframe_is_trusted(attrs) and not self._is_suppressed():
                 self._out.append(self.get_starttag_text() or "")
             return
-        if self._skip_depth:
+        if self._is_suppressed():
             return
         self._out.append(self.get_starttag_text() or "")
 
     def handle_endtag(self, tag: str) -> None:
         if tag.lower() == "iframe":
-            if self._skip_depth:
-                self._skip_depth -= 1
+            if self._iframe_stack:
+                trusted = self._iframe_stack.pop()
+                if trusted and not self._is_suppressed():
+                    self._out.append("</iframe>")
             else:
+                # Stray closing tag with no matching open iframe on our
+                # stack; treat as top-level content (mirrors prior behavior).
                 self._out.append("</iframe>")
             return
-        if self._skip_depth:
+        if self._is_suppressed():
             return
         self._out.append(f"</{tag}>")
 
     def _emit_raw(self, data: str) -> None:
-        if not self._skip_depth:
+        if not self._is_suppressed():
             self._out.append(data)
 
     def handle_data(self, data: str) -> None:

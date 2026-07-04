@@ -51,3 +51,22 @@ def test_sanitize_strips_nested_untrusted_iframe_inside_trusted_one():
     result = sanitize_html(html)
     assert "evil.example.com" not in result
     assert "youtube.com" in result
+
+
+def test_sanitize_strips_trailing_content_after_nested_trusted_iframe_inside_untrusted_one():
+    """A trusted iframe nested inside an untrusted outer iframe must not act as a
+    depth-counter decoy that lets trailing content (e.g. a phishing link) escape
+    the untrusted outer iframe's suppression boundary."""
+    html = (
+        '<iframe src="https://evil.com/malicious">'
+        '<iframe src="https://www.youtube.com/embed/1"></iframe>'
+        '<a href="https://phishing-evil.com/">Urgent verify account</a>'
+        "</iframe>"
+    )
+    result = sanitize_html(html)
+    assert "phishing-evil.com" not in result
+    assert "Urgent verify account" not in result
+    assert "evil.com" not in result
+    assert "youtube.com" not in result
+    assert "<a" not in result
+    assert "<iframe" not in result
