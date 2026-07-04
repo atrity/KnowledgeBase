@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, or_, text
 from sqlmodel import Session, select
 from app.db import get_session
 from app.core.deps import get_current_user, require_roles
 from app.models.user import User
 from app.models.page import Page, PageVersion
+from app.models.analytics import PageViewEvent, FailedSearchQuery
 from app.schemas.page import CreatePageRequest, UpdateDraftRequest
 from app.services.sanitize import sanitize_html
 
@@ -92,3 +94,55 @@ def submit_for_review(
     session.commit()
     session.refresh(draft)
     return {"version": draft}
+
+
+def _published_version(session: Session, page_id: int) -> PageVersion | None:
+    return session.exec(
+        select(PageVersion).where(PageVersion.page_id == page_id).where(PageVersion.status == "published")
+    ).first()
+
+
+@router.get("")
+def list_published_pages(tag: str | None = Query(default=None), session: Session = Depends(get_session)):
+    query = select(Page)
+    pages = session.exec(query).all()
+    result = []
+    for page in pages:
+        if tag and tag not in page.tags:
+            continue
+        if _published_version(session, page.id) is not None:
+            result.append(page)
+    return {"pages": result}
+
+
+@router.get("/search")
+def search_pages(q: str = Query(...), session: Session = Depends(get_session)):
+    published_pages = [
+        page for page in session.exec(select(Page)).all() if _published_version(session, page.id) is not None
+    ]
+    matched = []
+    needle = q.lower()
+    for page in published_pages:
+        version = _published_version(session, page.id)
+        if needle in page.title.lower() or needle in version.content_html.lower():
+            matched.append(page)
+    if len(matched) == 0:
+        session.add(FailedSearchQuery(query_text=q, result_count=0))
+        session.commit()
+    return {"results": matched}
+
+
+@router.get("/{slug}")
+def get_page_by_slug(slug: str, session: Session = Depends(get_session)):
+    page = session.exec(select(Page).where(Page.slug == slug)).first()
+    if not page:
+        raise HTTPException(status_code=404, detail="Page not found")
+    version = _published_version(session, page.id)
+    if not version:
+        raise HTTPException(status_code=404, detail="Page not found")
+    page.view_count += 1
+    session.add(page)
+    session.add(PageViewEvent(page_id=page.id))
+    session.commit()
+    session.refresh(page)
+    return {"page": page, "version": version}
