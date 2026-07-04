@@ -1,0 +1,28 @@
+[tool.poetry]
+name = "knowledge-base-backend"
+version = "0.1.0"
+description = "Knowledge Base backend API"
+authors = []
+packages = [{ include = "app" }]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+fastapi = "^0.115"
+uvicorn = { extras = ["standard"], version = "^0.32" }
+sqlmodel = "^0.0.22"
+psycopg = { extras = ["binary"], version = "^3.2" }
+pydantic-settings = "^2.6"
+pyjwt = "^2.9"
+passlib = { extras = ["argon2"], version = "^1.7" }
+nh3 = "^0.2"
+boto3 = "^1.35"
+python-multipart = "^0.0.12"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3"
+httpx = "^0.27"
+pytest-asyncio = "^0.24"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
