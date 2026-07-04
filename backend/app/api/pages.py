@@ -117,15 +117,18 @@ def list_published_pages(tag: str | None = Query(default=None), session: Session
 
 @router.get("/search")
 def search_pages(q: str = Query(...), session: Session = Depends(get_session)):
-    published_pages = [
-        page for page in session.exec(select(Page)).all() if _published_version(session, page.id) is not None
-    ]
-    matched = []
-    needle = q.lower()
-    for page in published_pages:
-        version = _published_version(session, page.id)
-        if needle in page.title.lower() or needle in version.content_html.lower():
-            matched.append(page)
+    rows = session.exec(
+        text(
+            """
+            SELECT p.id FROM pages p
+            JOIN page_versions pv ON pv.page_id = p.id AND pv.status = 'published'
+            WHERE to_tsvector('english', p.title || ' ' || pv.content_html)
+                  @@ plainto_tsquery('english', :q)
+            """
+        ).bindparams(q=q)
+    ).all()
+    page_ids = [row[0] for row in rows]
+    matched = [session.get(Page, pid) for pid in page_ids]
     if len(matched) == 0:
         session.add(FailedSearchQuery(query_text=q, result_count=0))
         session.commit()
