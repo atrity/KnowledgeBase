@@ -118,8 +118,26 @@ Route guards check the `auth` store's role list to gate `/review` and `/admin` s
 - Frontend: `npm install`, `npm run dev` (Vite).
 - No docker-compose — both Postgres and S3-compatible storage are external services the developer points the app at via `.env`.
 
-## 12. Explicit Out-of-Scope for v1
+## 12. Analytics & Reporting
+
+New tables:
+- **PageViewEvent**: `id`, `page_id` (FK), `viewed_at`. Inserted (fire-and-forget, no auth required) each time a published page is rendered publicly. Aggregated for a per-page view count.
+- **Rating**: `id`, `page_id` (FK), `score` (1–5, or thumbs up/down — using 1–5 int for flexibility), `rated_at`, `session_id` (anonymous ratings allowed; no login required to rate). One rating per session per page (upsert on conflict).
+- **FailedSearchQuery**: `id`, `query_text`, `result_count`, `searched_at`. Logged whenever a search (§8) returns zero (or below a low-result threshold) results, so admins can see what content is missing.
+
+Admin-facing reports (under `/admin`, admin role only):
+- Per-page metrics: view count, average rating, rating count — surfaced in the page tree/list view in the admin UI.
+- **Failed searches report**: a table of `query_text` + frequency + last searched date, sorted by frequency, so admins know what content to add.
+
+API additions:
+- `POST /pages/{slug}/view` (public, increments view count) — or view count incremented server-side inside `GET /pages/{slug}` itself rather than a separate call. **Decision: increment inside `GET /pages/{slug}`** to avoid an extra round trip.
+- `POST /pages/{slug}/rating` (public, body: `{score}`, keyed by session id cookie)
+- `GET /admin/reports/pages` (admin — view counts + ratings per page)
+- `GET /admin/reports/failed-searches` (admin — failed search log)
+
+## 13. Explicit Out-of-Scope for v1
 
 - Alembic migrations (using `create_all()` for now; can be added later without spec changes).
 - Third-party/external search engines (Postgres FTS only).
 - Notifications/email (e.g. notifying authors of review outcomes) — not specified, assumed in-app only via UI state.
+- Video file upload/transcoding (embed-by-URL only, per §7).
