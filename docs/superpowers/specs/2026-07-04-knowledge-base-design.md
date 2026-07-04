@@ -32,7 +32,7 @@ A knowledge base web application where:
 - `user_id`, `role_id` — many-to-many join table. A user can hold any combination of `editor` / `reviewer` / `admin`.
 
 ### Page
-- `id`, `slug` (unique), `title`, `parent_id` (nullable, self-referencing FK for tree structure), `tags` (array or join table), `created_by`, `created_at`
+- `id`, `slug` (unique), `title`, `parent_id` (nullable, self-referencing FK for tree structure), `tags` (array or join table), `created_by`, `created_at`, `meta_title` (nullable, SEO override for `<title>`), `meta_description` (nullable, SEO meta description)
 
 ### PageVersion
 - `id`, `page_id` (FK), `content_html` (sanitized HTML from editor), `status` (`draft`, `pending_review`, `published`, `rejected`, `superseded`), `author_id`, `reviewer_id` (nullable), `reviewer_comment` (nullable), `version_number` (incrementing per page), `created_at`, `reviewed_at` (nullable)
@@ -81,9 +81,10 @@ Invariants:
 
 ## 7. Content Editing & Media
 
-- Rich-text WYSIWYG editor (TipTap) in the frontend; output is sanitized HTML stored in `PageVersion.content_html`.
-- Backend sanitizes HTML server-side as well (defense in depth against stored XSS) before persisting.
-- Image uploads within the editor go to S3-compatible storage via a backend upload endpoint; the editor embeds the resulting URL in the content.
+- Rich-text WYSIWYG editor (TipTap) in the frontend, with extensions for: headings/lists/links/bold-italic (base StarterKit), **images**, **embedded video** (YouTube/Vimeo/URL-based iframe embed, not raw file upload), and **tables**. Output is sanitized HTML stored in `PageVersion.content_html`.
+- Backend sanitizes HTML server-side as well (defense in depth against stored XSS) before persisting — the sanitizer allowlist must include `<table>`/`<tr>`/`<td>`/`<th>` and `<iframe>` (scoped to trusted video-embed hosts only) in addition to standard rich-text tags.
+- Image uploads within the editor go to S3-compatible storage via a backend upload endpoint; the editor embeds the resulting URL in the content. Video is embedded by URL (no file upload/transcoding in v1).
+- **SEO**: the page editor UI exposes `meta_title` and `meta_description` fields (defaulting to the page title if left blank); the public page view renders these into `<title>` and `<meta name="description">` tags so pages are discoverable/indexable.
 
 ## 8. Content Organization & Search
 
