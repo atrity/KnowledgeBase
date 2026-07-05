@@ -44,7 +44,7 @@ const isCategory = computed(() => childPages.value.length > 0);
 
 async function loadVersionHistory() {
   if (pagesStore.current?.page.id) {
-    versions.value = await pagesStore.fetchVersionHistory(pagesStore.current.page.id);
+    versions.value = await pagesStore.fetchPublicVersionHistory(pagesStore.current.page.id);
   }
 }
 

@@ -60,4 +60,18 @@ describe("PageView rating stars", () => {
     expect(stars[4].classes()).not.toContain("text-yellow-400");
     expect(wrapper.find('[data-testid="rating-thanks"]').exists()).toBe(true);
   });
+
+  it("loads version history from the public endpoint when Show version history is clicked", async () => {
+    const { wrapper, pagesStore } = await setUpCurrentPage();
+    const publicHistorySpy = vi.spyOn(pagesStore, "fetchPublicVersionHistory").mockResolvedValue([
+      { id: 1, version_number: 1, status: "published", created_at: "2026-07-05T09:00:00Z", published_by: "reviewer@example.com" },
+    ]);
+
+    const buttons = wrapper.findAll("button");
+    const showHistoryButton = buttons.find((b) => b.text() === "Show version history");
+    await showHistoryButton!.trigger("click");
+    await wrapper.vm.$nextTick();
+
+    expect(publicHistorySpy).toHaveBeenCalledWith(1);
+  });
 });
