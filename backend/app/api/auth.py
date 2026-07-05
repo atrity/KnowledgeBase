@@ -5,6 +5,7 @@ from app.db import get_session
 from app.config import get_settings
 from app.models.user import User
 from app.models.token import RefreshToken
+from app.core.deps import get_current_user, get_user_roles
 from app.core.security import (
     verify_password,
     create_access_token,
@@ -84,3 +85,15 @@ def logout(
             session.commit()
     response.delete_cookie(REFRESH_COOKIE_NAME)
     return {"detail": "Logged out"}
+
+
+@router.get("/me")
+def me(
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    return {
+        "id": user.id,
+        "email": user.email,
+        "roles": sorted(get_user_roles(session, user.id)),
+    }
