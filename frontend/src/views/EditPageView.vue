@@ -56,7 +56,6 @@ onMounted(async () => {
       parentId.value = page.parent_id ?? null;
       metaTitle.value = page.meta_title ?? "";
       metaDescription.value = page.meta_description ?? "";
-      slugTouched.value = true;
     }
 
     const versions = await editorStore.fetchVersions(pageId);

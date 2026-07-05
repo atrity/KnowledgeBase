@@ -68,7 +68,7 @@ describe("EditPageView", () => {
   it("auto-syncs the slug when the title is edited after load", async () => {
     const { wrapper } = await mountView([{ id: 1, status: "draft", content_html: "<p>x</p>" }]);
     await wrapper.find('[data-testid="edit-page-title"]').setValue("Brand New Title");
-    expect((wrapper.find('[data-testid="edit-page-slug"]').element as HTMLInputElement).value).toBe("existing-page");
+    expect((wrapper.find('[data-testid="edit-page-slug"]').element as HTMLInputElement).value).toBe("brand-new-title");
   });
 
   it("creates a new draft from published content when no active draft exists", async () => {
@@ -94,7 +94,7 @@ describe("EditPageView", () => {
 
     expect(detailsSpy).toHaveBeenCalledWith(
       7,
-      expect.objectContaining({ title: "Updated Title", slug: "existing-page" }),
+      expect.objectContaining({ title: "Updated Title", slug: "updated-title" }),
     );
     expect(draftSpy).toHaveBeenCalledWith(7, expect.any(String));
     expect(pushSpy).toHaveBeenCalledWith("/editor");
