@@ -217,3 +217,21 @@ def rate_page(slug: str, payload: RatingRequest, session: Session = Depends(get_
         session.add(Rating(page_id=page.id, session_id=payload.session_id, score=payload.score))
     session.commit()
     return {"ok": True}
+
+
+@router.get("/{page_id}/versions")
+def list_versions(
+    page_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_roles("editor", "reviewer", "admin")),
+):
+    page = session.get(Page, page_id)
+    if not page:
+        raise HTTPException(status_code=404, detail="Page not found")
+    if page.created_by != user.id and "admin" not in get_user_roles(session, user.id):
+        raise HTTPException(status_code=403, detail="Only the page owner or an admin can view version history")
+    versions = session.exec(
+        select(PageVersion).where(PageVersion.page_id == page_id).order_by(PageVersion.version_number.desc())
+    ).all()
+    return {"versions": versions}
