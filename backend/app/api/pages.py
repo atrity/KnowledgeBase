@@ -215,6 +215,37 @@ def rollback(
     return {"version": version}
 
 
+@router.post("/{page_id}/new-draft", status_code=201)
+def create_new_draft(
+    page_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_roles("editor", "reviewer", "admin")),
+):
+    page = session.get(Page, page_id)
+    if not page:
+        raise HTTPException(status_code=404, detail="Page not found")
+    if _active_draft(session, page_id) is not None:
+        raise HTTPException(status_code=409, detail="An active draft already exists for this page")
+    published = _published_version(session, page_id)
+    if published is None:
+        raise HTTPException(status_code=404, detail="No published version to branch a new draft from")
+    max_version = session.exec(
+        select(func.max(PageVersion.version_number)).where(PageVersion.page_id == page_id)
+    ).one()
+    new_version = PageVersion(
+        page_id=page_id,
+        content_html=published.content_html,
+        status="draft",
+        author_id=user.id,
+        version_number=(max_version or 0) + 1,
+    )
+    session.add(new_version)
+    session.commit()
+    session.refresh(new_version)
+    return {"version": new_version}
+
+
 @router.get("/{slug}")
 def get_page_by_slug(slug: str, session: Session = Depends(get_session)):
     page = session.exec(select(Page).where(Page.slug == slug)).first()

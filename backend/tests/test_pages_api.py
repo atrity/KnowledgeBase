@@ -247,3 +247,54 @@ def test_editor_cannot_update_another_editors_draft(session):
     )
     assert response.status_code == 404
     app.dependency_overrides.clear()
+
+
+def test_new_draft_clones_published_content(session):
+    editor = _editor(session)
+    client = _client(session)
+    page = client.post(
+        "/pages",
+        json={"slug": "publish-then-edit", "title": "Publish Then Edit", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+    from app.models.page import PageVersion
+    v1 = session.exec(select(PageVersion).where(PageVersion.page_id == page["id"])).first()
+    v1.status = "published"
+    session.add(v1)
+    session.commit()
+
+    response = client.post(f"/pages/{page['id']}/new-draft", headers=_auth_headers(editor))
+    assert response.status_code == 201
+    body = response.json()["version"]
+    assert body["status"] == "draft"
+    assert body["content_html"] == "<p>v1</p>"
+    assert body["version_number"] == 2
+    app.dependency_overrides.clear()
+
+
+def test_new_draft_conflicts_when_active_draft_already_exists(session):
+    editor = _editor(session)
+    client = _client(session)
+    page = client.post(
+        "/pages",
+        json={"slug": "already-has-draft", "title": "Already Has Draft", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    response = client.post(f"/pages/{page['id']}/new-draft", headers=_auth_headers(editor))
+    assert response.status_code == 409
+    app.dependency_overrides.clear()
+
+
+def test_new_draft_404_when_no_published_version(session):
+    admin = _admin(session)
+    from app.models.page import Page
+    page = Page(slug="never-published", title="Never Published", created_by=admin.id)
+    session.add(page)
+    session.commit()
+    session.refresh(page)
+
+    client = _client(session)
+    response = client.post(f"/pages/{page.id}/new-draft", headers=_auth_headers(admin))
+    assert response.status_code == 404
+    app.dependency_overrides.clear()
