@@ -330,6 +330,7 @@ def get_page_by_slug(slug: str, session: Session = Depends(get_session)):
     session.add(PageViewEvent(page_id=page.id))
     session.commit()
     session.refresh(page)
+    session.refresh(version)
     return {"page": page, "version": version}
 
 

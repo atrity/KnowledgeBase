@@ -38,6 +38,16 @@ def test_get_published_page_by_slug_increments_view_count(session):
     app.dependency_overrides.clear()
 
 
+def test_get_published_page_by_slug_returns_the_version_content(session):
+    page = _published_page(session, content="<p>Real content</p><img src=\"http://example.com/pic.png\">")
+    client = _client(session)
+    response = client.get(f"/pages/{page.slug}")
+    assert response.status_code == 200
+    version = response.json()["version"]
+    assert version.get("content_html") == "<p>Real content</p><img src=\"http://example.com/pic.png\">"
+    app.dependency_overrides.clear()
+
+
 def test_get_unpublished_page_returns_404(session):
     client = _client(session)
     response = client.get("/pages/does-not-exist")
