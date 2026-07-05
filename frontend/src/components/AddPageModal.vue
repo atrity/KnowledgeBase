@@ -103,7 +103,10 @@ async function handleSubmitForReview() {
       <ParentPageCombobox v-model="parentId" :pages="pages" />
       <input v-model="metaTitle" placeholder="SEO title (optional)" class="border rounded px-3 py-2" />
       <textarea v-model="metaDescription" placeholder="SEO description (optional)" class="border rounded px-3 py-2"></textarea>
-      <RichTextEditor v-model="content" />
+      <div class="grid grid-cols-2 gap-4">
+        <RichTextEditor v-model="content" />
+        <div data-testid="add-page-preview" class="prose max-w-none border rounded p-4 overflow-auto" v-html="content"></div>
+      </div>
       <p v-if="error" class="text-red-700">{{ error }}</p>
       <div class="flex gap-2 justify-end">
         <button type="button" data-testid="add-page-cancel" class="bg-gray-200 rounded px-4 py-2" @click="emit('close')">

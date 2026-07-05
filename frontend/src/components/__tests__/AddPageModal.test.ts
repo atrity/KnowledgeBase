@@ -54,4 +54,15 @@ describe("AddPageModal", () => {
     await wrapper.find('[data-testid="add-page-cancel"]').trigger("click");
     expect(wrapper.emitted("close")).toBeTruthy();
   });
+
+  it("renders a live preview pane that mirrors the editor content", async () => {
+    const wrapper = mount(AddPageModal, { props: { pages } });
+    expect(wrapper.find('[data-testid="add-page-preview"]').html()).toContain("Start writing...");
+
+    const editor = wrapper.findComponent({ name: "RichTextEditor" });
+    await editor.vm.$emit("update:modelValue", "<p>live preview check</p>");
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('[data-testid="add-page-preview"]').html()).toContain("live preview check");
+  });
 });
