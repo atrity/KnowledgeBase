@@ -32,6 +32,12 @@ export const router = createRouter({
       component: () => import("../views/ReviewView.vue"),
       meta: { requiresRole: "reviewer" },
     },
+    {
+      path: "/review/:versionId",
+      name: "review-detail",
+      component: () => import("../views/ReviewDetailView.vue"),
+      meta: { requiresRole: "reviewer" },
+    },
     { path: "/admin", redirect: "/admin/users" },
     {
       path: "/admin/users",
