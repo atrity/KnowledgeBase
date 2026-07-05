@@ -1,10 +1,12 @@
 from fastapi import FastAPI
 from app.api.auth import router as auth_router
 from app.api.pages import router as pages_router
+from app.api.review import router as review_router
 
 app = FastAPI(title="Knowledge Base API")
 app.include_router(auth_router)
 app.include_router(pages_router)
+app.include_router(review_router)
 
 
 @app.get("/health")
