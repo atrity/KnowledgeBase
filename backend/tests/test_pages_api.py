@@ -93,3 +93,63 @@ def test_non_editor_cannot_create_page(session):
     )
     assert response.status_code == 403
     app.dependency_overrides.clear()
+
+
+def test_pages_all_returns_every_page_with_computed_status(session):
+    from app.models.page import PageVersion
+
+    editor = _editor(session)
+    client = _client(session)
+
+    published = client.post(
+        "/pages",
+        json={"slug": "published-page", "title": "Published Page", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+    version = session.exec(
+        select(PageVersion).where(PageVersion.page_id == published["id"])
+    ).first()
+    version.status = "published"
+    session.add(version)
+    session.commit()
+
+    draft = client.post(
+        "/pages",
+        json={"slug": "draft-page", "title": "Draft Page", "content_html": "<p>draft</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    child = client.post(
+        "/pages",
+        json={
+            "slug": "child-page",
+            "title": "Child Page",
+            "content_html": "<p>child</p>",
+            "parent_id": published["id"],
+        },
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    response = client.get("/pages/all", headers=_auth_headers(editor))
+    assert response.status_code == 200
+    pages_by_slug = {p["slug"]: p for p in response.json()["pages"]}
+
+    assert pages_by_slug["published-page"]["status"] == "published"
+    assert pages_by_slug["draft-page"]["status"] == "draft"
+    assert pages_by_slug["child-page"]["parent_id"] == published["id"]
+    assert pages_by_slug["child-page"]["status"] == "draft"
+    app.dependency_overrides.clear()
+
+
+def test_pages_all_rejects_viewer_role(session):
+    viewer = User(email="viewer@example.com", hashed_password=hash_password("pw"))
+    session.add(viewer)
+    session.commit()
+    session.refresh(viewer)
+    client = _client(session)
+
+    response = client.get(
+        "/pages/all", headers={"Authorization": f"Bearer {create_access_token(viewer.id)}"}
+    )
+    assert response.status_code == 403
+    app.dependency_overrides.clear()

@@ -116,6 +116,33 @@ def list_published_pages(tag: str | None = Query(default=None), session: Session
     return {"pages": result}
 
 
+@router.get("/all")
+def list_all_pages(
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_roles("editor", "reviewer", "admin")),
+):
+    pages = session.exec(select(Page)).all()
+    result = []
+    for page in pages:
+        published = _published_version(session, page.id)
+        if published is not None:
+            status = "published"
+        else:
+            active = _active_draft(session, page.id)
+            status = active.status if active is not None else "no_content"
+        result.append(
+            {
+                "id": page.id,
+                "slug": page.slug,
+                "title": page.title,
+                "parent_id": page.parent_id,
+                "status": status,
+            },
+        )
+    return {"pages": result}
+
+
 @router.get("/search")
 def search_pages(q: str = Query(...), session: Session = Depends(get_session)):
     rows = session.exec(
