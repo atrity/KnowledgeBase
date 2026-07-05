@@ -12,8 +12,13 @@ class Settings(BaseSettings):
     s3_access_key: str
     s3_secret_key: str
     s3_region: str = "us-east-1"
+    cors_origins: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
 
 @lru_cache
