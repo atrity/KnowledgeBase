@@ -6,10 +6,20 @@ import { useAuthStore } from "../stores/auth";
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/", name: "home", component: HomeView },
+    { path: "/", name: "home", component: HomeView, meta: { public: true } },
     { path: "/login", name: "login", component: LoginView },
-    { path: "/pages/:slug", name: "page-detail", component: () => import("../views/PageView.vue") },
-    { path: "/search", name: "search", component: () => import("../views/SearchView.vue") },
+    {
+      path: "/pages/:slug",
+      name: "page-detail",
+      component: () => import("../views/PageView.vue"),
+      meta: { public: true },
+    },
+    {
+      path: "/search",
+      name: "search",
+      component: () => import("../views/SearchView.vue"),
+      meta: { public: true },
+    },
     {
       path: "/editor",
       name: "editor",
