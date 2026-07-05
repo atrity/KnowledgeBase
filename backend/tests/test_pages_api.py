@@ -496,6 +496,52 @@ def test_update_page_details_admin_can_edit_any_page(session):
     app.dependency_overrides.clear()
 
 
+def test_update_page_details_rejects_self_as_parent(session):
+    editor = _editor(session)
+    client = _client(session)
+    page = client.post(
+        "/pages",
+        json={"slug": "self-parent-page", "title": "Self Parent Page", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    response = client.put(
+        f"/pages/{page['id']}",
+        json={"title": "Self Parent Page", "slug": "self-parent-page", "parent_id": page["id"]},
+        headers=_auth_headers(editor),
+    )
+    assert response.status_code == 400
+    app.dependency_overrides.clear()
+
+
+def test_update_page_details_rejects_descendant_as_parent(session):
+    editor = _editor(session)
+    client = _client(session)
+    parent_page = client.post(
+        "/pages",
+        json={"slug": "cycle-parent", "title": "Cycle Parent", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+    child_page = client.post(
+        "/pages",
+        json={
+            "slug": "cycle-child",
+            "title": "Cycle Child",
+            "content_html": "<p>v1</p>",
+            "parent_id": parent_page["id"],
+        },
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    response = client.put(
+        f"/pages/{parent_page['id']}",
+        json={"title": "Cycle Parent", "slug": "cycle-parent", "parent_id": child_page["id"]},
+        headers=_auth_headers(editor),
+    )
+    assert response.status_code == 400
+    app.dependency_overrides.clear()
+
+
 def test_list_all_pages_includes_meta_fields(session):
     editor = _editor(session)
     client = _client(session)

@@ -98,6 +98,17 @@ def update_page_details(
         existing = session.exec(select(Page).where(Page.slug == payload.slug)).first()
         if existing and existing.id != page.id:
             raise HTTPException(status_code=409, detail="Slug already exists")
+    if payload.parent_id is not None:
+        ancestor_id = payload.parent_id
+        seen: set[int] = set()
+        while ancestor_id is not None:
+            if ancestor_id == page.id:
+                raise HTTPException(status_code=400, detail="A page cannot be its own ancestor")
+            if ancestor_id in seen:
+                break
+            seen.add(ancestor_id)
+            ancestor = session.get(Page, ancestor_id)
+            ancestor_id = ancestor.parent_id if ancestor else None
     page.title = payload.title
     page.slug = payload.slug
     page.parent_id = payload.parent_id
