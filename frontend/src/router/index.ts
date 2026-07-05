@@ -27,6 +27,12 @@ export const router = createRouter({
       meta: { requiresRole: "editor" },
     },
     {
+      path: "/editor/new",
+      name: "editor-new-page",
+      component: () => import("../views/AddPageView.vue"),
+      meta: { requiresRole: "editor", backTo: "/editor" },
+    },
+    {
       path: "/review",
       name: "review",
       component: () => import("../views/ReviewView.vue"),
@@ -50,6 +56,12 @@ export const router = createRouter({
       name: "admin-pages",
       component: () => import("../views/AdminPagesView.vue"),
       meta: { requiresRole: "admin" },
+    },
+    {
+      path: "/admin/pages/new",
+      name: "admin-new-page",
+      component: () => import("../views/AddPageView.vue"),
+      meta: { requiresRole: "admin", backTo: "/admin/pages" },
     },
     {
       path: "/admin/failed-searches",
