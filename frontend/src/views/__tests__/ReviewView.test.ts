@@ -50,6 +50,34 @@ describe("ReviewView", () => {
     expect(action.attributes("href")).toBe("/review/5");
   });
 
+  it("does not crash and shows a placeholder when submitted_at is null", async () => {
+    const router = makeRouter();
+    const reviewStore = useReviewStore();
+    vi.spyOn(reviewStore, "fetchQueue").mockImplementation(async () => {
+      reviewStore.queue = [
+        {
+          id: 6,
+          page_id: 10,
+          page_title: "Legacy Submission",
+          page_slug: "legacy-submission",
+          content_html: "<p>x</p>",
+          author_email: "legacy@example.com",
+          submitted_at: null,
+          status: "pending_review",
+        },
+      ];
+    });
+
+    await router.push("/review");
+    await router.isReady();
+    const wrapper = mount(ReviewView, { global: { plugins: [router] } });
+    await wrapper.vm.$nextTick();
+
+    const row = wrapper.find('[data-testid="review-row-6"]');
+    expect(row.text()).toContain("Legacy Submission");
+    expect(row.text()).toContain("—");
+  });
+
   it("shows the empty state when there are no pending submissions", async () => {
     const router = makeRouter();
     const reviewStore = useReviewStore();

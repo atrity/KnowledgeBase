@@ -8,7 +8,7 @@ export interface PendingVersion {
   page_title: string;
   page_slug: string;
   author_email: string;
-  submitted_at: string;
+  submitted_at: string | null;
   status: string;
 }
 

@@ -21,7 +21,7 @@ onMounted(() => reviewStore.fetchQueue());
         <div>
           <p class="font-semibold">{{ version.page_title }}</p>
           <p class="text-sm text-gray-600">
-            {{ version.author_email }} — {{ formatDateTime(version.submitted_at) }}
+            {{ version.author_email }} — {{ version.submitted_at ? formatDateTime(version.submitted_at) : "—" }}
           </p>
         </div>
         <router-link
