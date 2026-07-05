@@ -37,6 +37,10 @@ export const useAdminStore = defineStore("admin", {
       await apiClient.post("/admin/users", { email, password, roles });
       await this.fetchUsers();
     },
+    async updateUser(userId: number, payload: { email?: string; password?: string; is_active?: boolean }) {
+      await apiClient.patch(`/admin/users/${userId}`, payload);
+      await this.fetchUsers();
+    },
     async updateRoles(userId: number, roles: string[]) {
       await apiClient.patch(`/admin/users/${userId}/roles`, { roles });
       await this.fetchUsers();
