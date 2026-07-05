@@ -1,46 +1,85 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import RichTextEditor from "../components/RichTextEditor.vue";
-import { useEditorStore } from "../stores/editor";
+import { onMounted, ref, computed } from "vue";
+import { usePagesStore } from "../stores/pages";
+import AddPageModal from "../components/AddPageModal.vue";
+import EditPageModal from "../components/EditPageModal.vue";
 
-const slug = ref("");
-const title = ref("");
-const metaTitle = ref("");
-const metaDescription = ref("");
-const content = ref("<p>Start writing...</p>");
-const status = ref("");
-const editorStore = useEditorStore();
+const pagesStore = usePagesStore();
 
-async function handleCreate() {
-  await editorStore.createPage({
-    slug: slug.value,
-    title: title.value,
-    content_html: content.value,
-    meta_title: metaTitle.value || undefined,
-    meta_description: metaDescription.value || undefined,
-  });
-  status.value = "Draft created.";
+const showAddModal = ref(false);
+const editingPage = ref<{ id: number; title: string; status: string } | null>(null);
+
+onMounted(() => {
+  pagesStore.fetchMyPages();
+  pagesStore.fetchAllPages();
+});
+
+interface PageRow {
+  id: number;
+  slug: string;
+  title: string;
+  parent_id?: number | null;
+  status?: string;
 }
 
-async function handleSubmit() {
-  if (!editorStore.currentPageId) return;
-  await editorStore.submitForReview(editorStore.currentPageId);
-  status.value = "Submitted for review.";
+const pageRows = computed<PageRow[]>(() => pagesStore.myPages);
+
+function openEdit(page: PageRow) {
+  editingPage.value = { id: page.id, title: page.title, status: page.status ?? "no_content" };
+}
+
+function onPageChanged() {
+  pagesStore.fetchMyPages();
+  pagesStore.fetchAllPages();
 }
 </script>
 
 <template>
-  <main class="p-8 max-w-3xl mx-auto flex flex-col gap-4">
-    <h1 class="text-2xl font-bold">Create Page</h1>
-    <input v-model="title" placeholder="Title" class="border rounded px-3 py-2" />
-    <input v-model="slug" placeholder="URL slug" class="border rounded px-3 py-2" />
-    <input v-model="metaTitle" placeholder="SEO title (optional)" class="border rounded px-3 py-2" />
-    <textarea v-model="metaDescription" placeholder="SEO description (optional)" class="border rounded px-3 py-2"></textarea>
-    <RichTextEditor v-model="content" />
-    <div class="flex gap-2">
-      <button type="button" class="bg-gray-200 rounded px-4 py-2" @click="handleCreate">Save Draft</button>
-      <button type="button" class="bg-blue-600 text-white rounded px-4 py-2" @click="handleSubmit">Submit for Review</button>
+  <main class="p-8 max-w-4xl mx-auto flex flex-col gap-4">
+    <div class="flex justify-between items-center mb-4">
+      <h1 class="text-2xl font-bold">My Pages</h1>
+      <button
+        type="button"
+        data-testid="editor-pages-add"
+        class="bg-blue-600 text-white rounded px-4 py-2"
+        @click="showAddModal = true"
+      >
+        Add Page
+      </button>
     </div>
-    <p v-if="status" class="text-green-700">{{ status }}</p>
+    <div class="border rounded divide-y">
+      <div
+        v-for="row in pageRows"
+        :key="row.id"
+        :data-testid="`editor-page-row-${row.id}`"
+        class="flex justify-between items-center px-4 py-2"
+      >
+        <span>{{ row.title }}</span>
+        <div class="flex items-center gap-3">
+          <span :data-testid="`editor-page-status-${row.id}`" class="text-xs uppercase text-gray-500">{{ row.status }}</span>
+          <button
+            type="button"
+            :data-testid="`editor-page-edit-${row.id}`"
+            class="text-blue-600 text-sm"
+            @click="openEdit(row)"
+          >
+            Edit
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <AddPageModal
+      v-if="showAddModal"
+      :pages="pagesStore.allPages"
+      @close="showAddModal = false"
+      @created="onPageChanged"
+    />
+    <EditPageModal
+      v-if="editingPage"
+      :page="editingPage"
+      @close="editingPage = null"
+      @updated="onPageChanged"
+    />
   </main>
 </template>
