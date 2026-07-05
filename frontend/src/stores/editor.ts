@@ -5,6 +5,7 @@ interface CreatePagePayload {
   slug: string;
   title: string;
   content_html: string;
+  parent_id?: number | null;
   meta_title?: string;
   meta_description?: string;
 }
@@ -24,6 +25,14 @@ export const useEditorStore = defineStore("editor", {
     async submitForReview(pageId: number) {
       const response = await apiClient.post(`/pages/${pageId}/submit`);
       return response.data;
+    },
+    async fetchVersions(pageId: number) {
+      const response = await apiClient.get(`/pages/${pageId}/versions`);
+      return response.data.versions;
+    },
+    async createDraftFromPublished(pageId: number) {
+      const response = await apiClient.post(`/pages/${pageId}/new-draft`);
+      return response.data.version;
     },
   },
 });
