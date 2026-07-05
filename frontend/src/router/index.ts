@@ -8,6 +8,7 @@ export const router = createRouter({
   routes: [
     { path: "/", name: "home", component: HomeView },
     { path: "/login", name: "login", component: LoginView },
+    { path: "/pages/:slug", name: "page-detail", component: () => import("../views/PageView.vue") },
     {
       path: "/editor",
       name: "editor",

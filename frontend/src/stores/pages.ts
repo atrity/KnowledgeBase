@@ -1,0 +1,47 @@
+import { defineStore } from "pinia";
+import { apiClient } from "../api/client";
+
+export interface PageSummary {
+  id: number;
+  slug: string;
+  title: string;
+  parent_id?: number | null;
+  tags?: string[];
+}
+
+export interface PageDetail {
+  id: number;
+  slug: string;
+  title: string;
+  meta_title: string | null;
+  meta_description: string | null;
+  view_count?: number;
+}
+
+export interface PageVersionDetail {
+  content_html: string;
+}
+
+interface PagesState {
+  tree: PageSummary[];
+  current: { page: PageDetail; version: PageVersionDetail } | null;
+}
+
+export const usePagesStore = defineStore("pages", {
+  state: (): PagesState => ({ tree: [], current: null }),
+  actions: {
+    async fetchTree() {
+      const response = await apiClient.get("/pages");
+      this.tree = response.data.pages;
+    },
+    async fetchBySlug(slug: string) {
+      const response = await apiClient.get(`/pages/${slug}`);
+      this.current = { page: response.data.page, version: response.data.version };
+    },
+    async submitRating(slug: string, score: number) {
+      const sessionId = localStorage.getItem("kb_session_id") ?? crypto.randomUUID();
+      localStorage.setItem("kb_session_id", sessionId);
+      await apiClient.post(`/pages/${slug}/rating`, { score, session_id: sessionId });
+    },
+  },
+});
