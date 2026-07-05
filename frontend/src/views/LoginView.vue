@@ -9,11 +9,18 @@ const error = ref("");
 const auth = useAuthStore();
 const router = useRouter();
 
+function landingRouteForRoles(): string {
+  if (auth.hasRole("admin")) return "/admin";
+  if (auth.hasRole("reviewer")) return "/review";
+  if (auth.hasRole("editor")) return "/editor";
+  return "/";
+}
+
 async function handleSubmit() {
   error.value = "";
   try {
     await auth.login(email.value, password.value);
-    router.push("/");
+    router.push(landingRouteForRoles());
   } catch {
     error.value = "Invalid email or password";
   }
