@@ -33,6 +33,12 @@ export const router = createRouter({
       meta: { requiresRole: "editor", backTo: "/editor" },
     },
     {
+      path: "/editor/:pageId/edit",
+      name: "editor-edit-page",
+      component: () => import("../views/EditPageView.vue"),
+      meta: { requiresRole: "editor", backTo: "/editor" },
+    },
+    {
       path: "/review",
       name: "review",
       component: () => import("../views/ReviewView.vue"),
@@ -61,6 +67,12 @@ export const router = createRouter({
       path: "/admin/pages/new",
       name: "admin-new-page",
       component: () => import("../views/AddPageView.vue"),
+      meta: { requiresRole: "admin", backTo: "/admin/pages" },
+    },
+    {
+      path: "/admin/pages/:pageId/edit",
+      name: "admin-edit-page",
+      component: () => import("../views/EditPageView.vue"),
       meta: { requiresRole: "admin", backTo: "/admin/pages" },
     },
     {
