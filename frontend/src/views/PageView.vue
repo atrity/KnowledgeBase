@@ -2,6 +2,8 @@
 import { onMounted, watch, computed, ref } from "vue";
 import { useRoute } from "vue-router";
 import { usePagesStore } from "../stores/pages";
+import { buildBreadcrumb } from "../utils/breadcrumb";
+import PublicHero from "../components/PublicHero.vue";
 import VersionHistory from "../components/VersionHistory.vue";
 
 const route = useRoute();
@@ -10,6 +12,9 @@ const versions = ref<any[]>([]);
 
 function loadPage() {
   pagesStore.fetchBySlug(route.params.slug as string);
+  if (pagesStore.tree.length === 0) {
+    pagesStore.fetchTree();
+  }
 }
 
 onMounted(loadPage);
@@ -23,6 +28,13 @@ const pageDescription = computed(() => pagesStore.current?.page.meta_description
 watch(pageTitle, (title) => {
   document.title = title;
 });
+
+const treeNode = computed(() => pagesStore.tree.find((p) => p.id === pagesStore.current?.page.id) ?? null);
+const breadcrumb = computed(() => (treeNode.value ? buildBreadcrumb(pagesStore.tree, treeNode.value) : []));
+const childPages = computed(() =>
+  pagesStore.current ? pagesStore.tree.filter((p) => p.parent_id === pagesStore.current!.page.id) : [],
+);
+const isCategory = computed(() => childPages.value.length > 0);
 
 async function loadVersionHistory() {
   if (pagesStore.current?.page.id) {
@@ -40,28 +52,57 @@ async function handleRollback(versionId: number) {
 </script>
 
 <template>
-  <main class="p-8 max-w-2xl mx-auto">
-    <template v-if="pagesStore.current">
+  <div>
+    <PublicHero />
+    <main v-if="pagesStore.current" class="max-w-3xl mx-auto px-6 py-10">
       <meta v-if="pageDescription" name="description" :content="pageDescription" />
-      <h1 class="text-2xl font-bold mb-4">{{ pagesStore.current.page.title }}</h1>
-      <div class="prose" v-html="pagesStore.current.version.content_html"></div>
-      <div class="mt-8 flex gap-2 items-center">
-        <span class="text-sm text-gray-600">Rate this page:</span>
-        <button
-          v-for="n in 5"
-          :key="n"
-          class="text-xl"
-          @click="pagesStore.submitRating(route.params.slug as string, n)"
+      <nav class="text-sm text-gray-500 mb-6 flex flex-wrap gap-1">
+        <router-link to="/" class="hover:underline">Homepage</router-link>
+        <template v-for="crumb in breadcrumb" :key="crumb.id">
+          <span>→</span>
+          <router-link :to="`/pages/${crumb.slug}`" class="hover:underline">{{ crumb.title }}</router-link>
+        </template>
+      </nav>
+
+      <h1 class="text-2xl font-bold mb-2">{{ pagesStore.current.page.title }}</h1>
+      <p v-if="pageDescription" class="text-gray-600 mb-8">{{ pageDescription }}</p>
+
+      <div v-if="isCategory" class="flex flex-col gap-3">
+        <router-link
+          v-for="child in childPages"
+          :key="child.id"
+          :to="`/pages/${child.slug}`"
+          class="block border rounded-lg p-4 hover:border-blue-600 hover:shadow-sm transition"
         >
-          ★
-        </button>
+          <h3 class="font-semibold text-blue-600">{{ child.title }}</h3>
+          <p v-if="child.meta_description" class="text-sm text-gray-600 mt-1">{{ child.meta_description }}</p>
+        </router-link>
       </div>
-      <div class="mt-8">
-        <button type="button" class="text-sm text-gray-600 underline" @click="loadVersionHistory">
-          Show version history
-        </button>
-        <VersionHistory v-if="versions.length" :versions="versions" @rollback="handleRollback" />
-      </div>
-    </template>
-  </main>
+
+      <template v-else>
+        <div class="prose max-w-none" v-html="pagesStore.current.version.content_html"></div>
+
+        <section class="mt-12 pt-8 border-t text-center">
+          <p class="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-4">Did this answer your question?</p>
+          <div class="flex justify-center gap-2">
+            <button
+              v-for="n in 5"
+              :key="n"
+              class="text-2xl"
+              @click="pagesStore.submitRating(route.params.slug as string, n)"
+            >
+              ★
+            </button>
+          </div>
+        </section>
+
+        <div class="mt-8">
+          <button type="button" class="text-sm text-gray-600 underline" @click="loadVersionHistory">
+            Show version history
+          </button>
+          <VersionHistory v-if="versions.length" :versions="versions" @rollback="handleRollback" />
+        </div>
+      </template>
+    </main>
+  </div>
 </template>
