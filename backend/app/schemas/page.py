@@ -13,3 +13,11 @@ class CreatePageRequest(BaseModel):
 
 class UpdateDraftRequest(BaseModel):
     content_html: str
+
+
+class UpdatePageDetailsRequest(BaseModel):
+    title: str
+    slug: str
+    parent_id: int | None = None
+    meta_title: str | None = None
+    meta_description: str | None = None

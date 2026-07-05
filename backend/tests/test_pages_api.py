@@ -363,3 +363,182 @@ def test_pages_mine_rejects_viewer_role(session):
     response = client.get("/pages/mine", headers={"Authorization": f"Bearer {create_access_token(viewer.id)}"})
     assert response.status_code == 403
     app.dependency_overrides.clear()
+
+
+def test_update_page_details_updates_all_fields(session):
+    editor = _editor(session)
+    client = _client(session)
+    page = client.post(
+        "/pages",
+        json={"slug": "old-slug", "title": "Old Title", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    response = client.put(
+        f"/pages/{page['id']}",
+        json={
+            "title": "New Title",
+            "slug": "new-slug",
+            "parent_id": None,
+            "meta_title": "Meta Title",
+            "meta_description": "Meta Description",
+        },
+        headers=_auth_headers(editor),
+    )
+    assert response.status_code == 200
+    updated = response.json()["page"]
+    assert updated["title"] == "New Title"
+    assert updated["slug"] == "new-slug"
+    assert updated["parent_id"] is None
+    assert updated["meta_title"] == "Meta Title"
+    assert updated["meta_description"] == "Meta Description"
+    app.dependency_overrides.clear()
+
+
+def test_update_page_details_404_for_nonexistent_page(session):
+    editor = _editor(session)
+    client = _client(session)
+
+    response = client.put(
+        "/pages/999999",
+        json={"title": "Ghost", "slug": "ghost", "parent_id": None},
+        headers=_auth_headers(editor),
+    )
+    assert response.status_code == 404
+    app.dependency_overrides.clear()
+
+
+def test_update_page_details_409_on_slug_collision_with_different_page(session):
+    editor = _editor(session)
+    client = _client(session)
+    client.post(
+        "/pages",
+        json={"slug": "taken-slug", "title": "Taken", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    )
+    page = client.post(
+        "/pages",
+        json={"slug": "keep-updated", "title": "Keep Updated", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    response = client.put(
+        f"/pages/{page['id']}",
+        json={"title": "Keep Updated", "slug": "taken-slug", "parent_id": None},
+        headers=_auth_headers(editor),
+    )
+    assert response.status_code == 409
+    app.dependency_overrides.clear()
+
+
+def test_update_page_details_allows_keeping_own_slug(session):
+    editor = _editor(session)
+    client = _client(session)
+    page = client.post(
+        "/pages",
+        json={"slug": "keep-updated", "title": "Keep Updated", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    response = client.put(
+        f"/pages/{page['id']}",
+        json={"title": "Keep Updated Renamed", "slug": "keep-updated", "parent_id": None},
+        headers=_auth_headers(editor),
+    )
+    assert response.status_code == 200
+    assert response.json()["page"]["title"] == "Keep Updated Renamed"
+    app.dependency_overrides.clear()
+
+
+def test_update_page_details_404_for_non_owner_editor(session):
+    editor_a = _editor(session)
+    editor_b = User(email="editor-b-details@example.com", hashed_password=hash_password("pw"))
+    session.add(editor_b)
+    session.commit()
+    session.refresh(editor_b)
+    editor_role = session.exec(select(Role).where(Role.name == "editor")).first()
+    session.add(UserRole(user_id=editor_b.id, role_id=editor_role.id))
+    session.commit()
+
+    client = _client(session)
+    page = client.post(
+        "/pages",
+        json={"slug": "owned-by-a", "title": "Owned By A", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor_a),
+    ).json()["page"]
+
+    response = client.put(
+        f"/pages/{page['id']}",
+        json={"title": "Hijacked", "slug": "owned-by-a", "parent_id": None},
+        headers=_auth_headers(editor_b),
+    )
+    assert response.status_code == 404
+    app.dependency_overrides.clear()
+
+
+def test_update_page_details_admin_can_edit_any_page(session):
+    editor = _editor(session)
+    admin = _admin(session)
+    client = _client(session)
+    page = client.post(
+        "/pages",
+        json={"slug": "editor-owned", "title": "Editor Owned", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    response = client.put(
+        f"/pages/{page['id']}",
+        json={"title": "Admin Edited", "slug": "editor-owned", "parent_id": None},
+        headers=_auth_headers(admin),
+    )
+    assert response.status_code == 200
+    assert response.json()["page"]["title"] == "Admin Edited"
+    app.dependency_overrides.clear()
+
+
+def test_list_all_pages_includes_meta_fields(session):
+    editor = _editor(session)
+    client = _client(session)
+    client.post(
+        "/pages",
+        json={
+            "slug": "meta-all-page",
+            "title": "Meta All Page",
+            "content_html": "<p>v1</p>",
+            "meta_title": "SEO Title",
+            "meta_description": "SEO Description",
+        },
+        headers=_auth_headers(editor),
+    )
+
+    response = client.get("/pages/all", headers=_auth_headers(editor))
+    assert response.status_code == 200
+    pages = response.json()["pages"]
+    page = next(p for p in pages if p["slug"] == "meta-all-page")
+    assert page["meta_title"] == "SEO Title"
+    assert page["meta_description"] == "SEO Description"
+    app.dependency_overrides.clear()
+
+
+def test_list_mine_pages_includes_meta_fields(session):
+    editor = _editor(session)
+    client = _client(session)
+    client.post(
+        "/pages",
+        json={
+            "slug": "meta-mine-page",
+            "title": "Meta Mine Page",
+            "content_html": "<p>v1</p>",
+            "meta_title": "SEO Mine Title",
+            "meta_description": "SEO Mine Description",
+        },
+        headers=_auth_headers(editor),
+    )
+
+    response = client.get("/pages/mine", headers=_auth_headers(editor))
+    assert response.status_code == 200
+    pages = response.json()["pages"]
+    page = next(p for p in pages if p["slug"] == "meta-mine-page")
+    assert page["meta_title"] == "SEO Mine Title"
+    assert page["meta_description"] == "SEO Mine Description"
+    app.dependency_overrides.clear()

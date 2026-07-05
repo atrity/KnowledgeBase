@@ -7,7 +7,7 @@ from app.core.deps import get_current_user, require_roles, get_user_roles
 from app.models.user import User
 from app.models.page import Page, PageVersion
 from app.models.analytics import PageViewEvent, FailedSearchQuery, Rating
-from app.schemas.page import CreatePageRequest, UpdateDraftRequest
+from app.schemas.page import CreatePageRequest, UpdateDraftRequest, UpdatePageDetailsRequest
 from app.schemas.analytics import RatingRequest
 from app.services.sanitize import sanitize_html
 
@@ -82,6 +82,33 @@ def update_draft(
     return {"version": draft}
 
 
+@router.put("/{page_id}")
+def update_page_details(
+    page_id: int,
+    payload: UpdatePageDetailsRequest,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_roles("editor", "reviewer", "admin")),
+):
+    page = session.get(Page, page_id)
+    roles = get_user_roles(session, user.id)
+    if not page or (page.created_by != user.id and not ({"admin", "reviewer"} & roles)):
+        raise HTTPException(status_code=404, detail="Page not found")
+    if payload.slug != page.slug:
+        existing = session.exec(select(Page).where(Page.slug == payload.slug)).first()
+        if existing and existing.id != page.id:
+            raise HTTPException(status_code=409, detail="Slug already exists")
+    page.title = payload.title
+    page.slug = payload.slug
+    page.parent_id = payload.parent_id
+    page.meta_title = payload.meta_title
+    page.meta_description = payload.meta_description
+    session.add(page)
+    session.commit()
+    session.refresh(page)
+    return {"page": page}
+
+
 @router.post("/{page_id}/submit")
 def submit_for_review(
     page_id: int,
@@ -142,6 +169,8 @@ def list_all_pages(
                 "title": page.title,
                 "parent_id": page.parent_id,
                 "status": status,
+                "meta_title": page.meta_title,
+                "meta_description": page.meta_description,
             },
         )
     return {"pages": result}
@@ -169,6 +198,8 @@ def list_my_pages(
                 "title": page.title,
                 "parent_id": page.parent_id,
                 "status": status,
+                "meta_title": page.meta_title,
+                "meta_description": page.meta_description,
             },
         )
     return {"pages": result}
