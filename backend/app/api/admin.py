@@ -4,7 +4,7 @@ from app.db import get_session
 from app.core.deps import require_roles, get_user_roles
 from app.core.security import hash_password
 from app.models.user import User, Role, UserRole
-from app.schemas.admin import CreateUserRequest, UpdateRolesRequest
+from app.schemas.admin import CreateUserRequest, UpdateRolesRequest, UpdateUserRequest
 
 router = APIRouter(prefix="/admin/users", tags=["admin"])
 
@@ -54,6 +54,31 @@ def create_user(
         role = _get_or_create_role(session, role_name)
         session.add(UserRole(user_id=user.id, role_id=role.id))
     session.commit()
+    return _serialize_user(session, user)
+
+
+@router.patch("/{user_id}")
+def update_user(
+    user_id: int,
+    payload: UpdateUserRequest,
+    session: Session = Depends(get_session),
+    _: None = Depends(require_roles("admin")),
+):
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if payload.email is not None:
+        existing = session.exec(select(User).where(User.email == payload.email)).first()
+        if existing and existing.id != user_id:
+            raise HTTPException(status_code=409, detail="Email already in use")
+        user.email = payload.email
+    if payload.password is not None:
+        user.hashed_password = hash_password(payload.password)
+    if payload.is_active is not None:
+        user.is_active = payload.is_active
+    session.add(user)
+    session.commit()
+    session.refresh(user)
     return _serialize_user(session, user)
 
 
