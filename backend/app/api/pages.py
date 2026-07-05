@@ -277,9 +277,9 @@ def rollback(
     if not version or version.page_id != page_id or version.status != "superseded":
         raise HTTPException(status_code=404, detail="No superseded version found")
     page = session.get(Page, page_id)
-    if page.created_by != user.id:
-        if "admin" not in get_user_roles(session, user.id):
-            raise HTTPException(status_code=403, detail="Only the page owner or an admin can roll back")
+    roles = get_user_roles(session, user.id)
+    if not ({"admin", "reviewer"} & roles):
+        raise HTTPException(status_code=403, detail="Only a reviewer or admin can roll back")
     _promote_to_published(session, version)
     session.commit()
     session.refresh(version)
