@@ -24,4 +24,26 @@ describe("review store", () => {
     await store.reject(1, "needs work");
     expect(apiClient.post).toHaveBeenCalledWith("/review/1/reject", { comment: "needs work" });
   });
+
+  it("fetchVersion returns the single enriched version without touching queue", async () => {
+    (apiClient.get as any).mockResolvedValueOnce({
+      data: {
+        version: {
+          id: 1,
+          page_id: 2,
+          page_title: "Getting Started",
+          page_slug: "getting-started",
+          content_html: "<p>x</p>",
+          author_email: "author@example.com",
+          submitted_at: "2026-07-05T09:30:00Z",
+          status: "pending_review",
+        },
+      },
+    });
+    const store = useReviewStore();
+    const version = await store.fetchVersion(1);
+    expect(apiClient.get).toHaveBeenCalledWith("/review/1");
+    expect(version.page_title).toBe("Getting Started");
+    expect(store.queue).toHaveLength(0);
+  });
 });
