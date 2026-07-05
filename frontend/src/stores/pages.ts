@@ -43,5 +43,13 @@ export const usePagesStore = defineStore("pages", {
       localStorage.setItem("kb_session_id", sessionId);
       await apiClient.post(`/pages/${slug}/rating`, { score, session_id: sessionId });
     },
+    async fetchVersionHistory(pageId: number) {
+      const response = await apiClient.get(`/pages/${pageId}/versions`);
+      return response.data.versions;
+    },
+    async rollback(pageId: number, versionId: number) {
+      const response = await apiClient.post(`/pages/${pageId}/rollback/${versionId}`);
+      return response.data;
+    },
   },
 });

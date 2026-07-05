@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { onMounted, watch, computed } from "vue";
+import { onMounted, watch, computed, ref } from "vue";
 import { useRoute } from "vue-router";
 import { usePagesStore } from "../stores/pages";
+import VersionHistory from "../components/VersionHistory.vue";
 
 const route = useRoute();
 const pagesStore = usePagesStore();
+const versions = ref<any[]>([]);
 
 function loadPage() {
   pagesStore.fetchBySlug(route.params.slug as string);
@@ -21,6 +23,20 @@ const pageDescription = computed(() => pagesStore.current?.page.meta_description
 watch(pageTitle, (title) => {
   document.title = title;
 });
+
+async function loadVersionHistory() {
+  if (pagesStore.current?.page.id) {
+    versions.value = await pagesStore.fetchVersionHistory(pagesStore.current.page.id);
+  }
+}
+
+async function handleRollback(versionId: number) {
+  if (pagesStore.current?.page.id) {
+    await pagesStore.rollback(pagesStore.current.page.id, versionId);
+    await loadVersionHistory();
+    loadPage();
+  }
+}
 </script>
 
 <template>
@@ -39,6 +55,12 @@ watch(pageTitle, (title) => {
         >
           ★
         </button>
+      </div>
+      <div class="mt-8">
+        <button type="button" class="text-sm text-gray-600 underline" @click="loadVersionHistory">
+          Show version history
+        </button>
+        <VersionHistory v-if="versions.length" :versions="versions" @rollback="handleRollback" />
       </div>
     </template>
   </main>
