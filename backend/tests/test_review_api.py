@@ -112,3 +112,61 @@ def test_edit_publish_promotes_version_and_supersedes_prior(session):
     assert response.json()["version"]["status"] == "published"
     assert "final" in response.json()["version"]["content_html"]
     app.dependency_overrides.clear()
+
+
+def test_review_queue_includes_page_and_author_details(session):
+    author = _user_with_role(session, "author4@example.com", "editor")
+    reviewer = _user_with_role(session, "reviewer4@example.com", "reviewer")
+    page, version = _pending_page(session, author)
+    client = _client(session)
+
+    response = client.get("/review/queue", headers=_auth(reviewer))
+    assert response.status_code == 200
+    item = response.json()["queue"][0]
+    assert item["page_title"] == page.title
+    assert item["page_slug"] == page.slug
+    assert item["author_email"] == "author4@example.com"
+    app.dependency_overrides.clear()
+
+
+def test_get_review_detail_returns_enriched_version(session):
+    author = _user_with_role(session, "author5@example.com", "editor")
+    reviewer = _user_with_role(session, "reviewer5@example.com", "reviewer")
+    page, version = _pending_page(session, author)
+    client = _client(session)
+
+    response = client.get(f"/review/{version.id}", headers=_auth(reviewer))
+    assert response.status_code == 200
+    item = response.json()["version"]
+    assert item["id"] == version.id
+    assert item["page_title"] == page.title
+    assert item["page_slug"] == page.slug
+    assert item["author_email"] == "author5@example.com"
+    assert item["status"] == "pending_review"
+    app.dependency_overrides.clear()
+
+
+def test_get_review_detail_404_when_not_pending(session):
+    author = _user_with_role(session, "author6@example.com", "editor")
+    reviewer = _user_with_role(session, "reviewer6@example.com", "reviewer")
+    page, version = _pending_page(session, author)
+    client = _client(session)
+    reject_response = client.post(
+        f"/review/{version.id}/reject", json={"comment": "no"}, headers=_auth(reviewer)
+    )
+    assert reject_response.status_code == 200
+
+    response = client.get(f"/review/{version.id}", headers=_auth(reviewer))
+    assert response.status_code == 404
+    app.dependency_overrides.clear()
+
+
+def test_get_review_detail_403_for_own_submission(session):
+    reviewer = _user_with_role(session, "self2@example.com", "reviewer")
+    _add_role(session, reviewer, "editor")
+    _, version = _pending_page(session, reviewer)
+    client = _client(session)
+
+    response = client.get(f"/review/{version.id}", headers=_auth(reviewer))
+    assert response.status_code == 403
+    app.dependency_overrides.clear()

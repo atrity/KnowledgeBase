@@ -4,11 +4,26 @@ from sqlmodel import Session, select
 from app.db import get_session
 from app.core.deps import get_current_user, require_roles
 from app.models.user import User
-from app.models.page import PageVersion
+from app.models.page import Page, PageVersion
 from app.schemas.review import RejectRequest, EditRejectRequest, EditPublishRequest
 from app.services.sanitize import sanitize_html
 
 router = APIRouter(prefix="/review", tags=["review"])
+
+
+def _enrich(session: Session, version: PageVersion) -> dict:
+    page = session.get(Page, version.page_id)
+    author = session.get(User, version.author_id)
+    return {
+        "id": version.id,
+        "page_id": version.page_id,
+        "page_title": page.title if page else None,
+        "page_slug": page.slug if page else None,
+        "content_html": version.content_html,
+        "author_email": author.email if author else None,
+        "submitted_at": version.submitted_at,
+        "status": version.status,
+    }
 
 
 @router.get("/queue")
@@ -22,7 +37,7 @@ def review_queue(
         .where(PageVersion.status == "pending_review")
         .where(PageVersion.author_id != reviewer.id)
     ).all()
-    return {"queue": versions}
+    return {"queue": [_enrich(session, v) for v in versions]}
 
 
 def _get_reviewable_version(session: Session, version_id: int, reviewer: User) -> PageVersion:
@@ -32,6 +47,17 @@ def _get_reviewable_version(session: Session, version_id: int, reviewer: User) -
     if version.author_id == reviewer.id:
         raise HTTPException(status_code=403, detail="Cannot review your own submission")
     return version
+
+
+@router.get("/{version_id}")
+def get_review_detail(
+    version_id: int,
+    session: Session = Depends(get_session),
+    reviewer: User = Depends(get_current_user),
+    _: None = Depends(require_roles("reviewer", "admin")),
+):
+    version = _get_reviewable_version(session, version_id, reviewer)
+    return {"version": _enrich(session, version)}
 
 
 @router.post("/{version_id}/reject")
