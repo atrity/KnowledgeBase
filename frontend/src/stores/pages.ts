@@ -7,6 +7,7 @@ export interface PageSummary {
   title: string;
   parent_id?: number | null;
   tags?: string[];
+  meta_title?: string | null;
   meta_description?: string | null;
   status?: string;
 }

@@ -10,6 +10,14 @@ interface CreatePagePayload {
   meta_description?: string;
 }
 
+interface UpdatePageDetailsPayload {
+  title: string;
+  slug: string;
+  parent_id: number | null;
+  meta_title?: string;
+  meta_description?: string;
+}
+
 export const useEditorStore = defineStore("editor", {
   state: () => ({ currentPageId: null as number | null }),
   actions: {
@@ -33,6 +41,10 @@ export const useEditorStore = defineStore("editor", {
     async createDraftFromPublished(pageId: number) {
       const response = await apiClient.post(`/pages/${pageId}/new-draft`);
       return response.data.version;
+    },
+    async updatePageDetails(pageId: number, payload: UpdatePageDetailsPayload) {
+      const response = await apiClient.put(`/pages/${pageId}`, payload);
+      return response.data;
     },
   },
 });
