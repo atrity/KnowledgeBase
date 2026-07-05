@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted, ref, reactive } from "vue";
 import { useAdminStore } from "../stores/admin";
 
 const adminStore = useAdminStore();
@@ -7,6 +7,9 @@ const newEmail = ref("");
 const newPassword = ref("");
 const newRoles = ref<string[]>([]);
 const availableRoles = ["editor", "reviewer", "admin"];
+
+const editingUserId = ref<number | null>(null);
+const editForm = reactive({ email: "", password: "", is_active: true });
 
 onMounted(() => {
   adminStore.fetchUsers();
@@ -17,6 +20,26 @@ async function handleCreateUser() {
   newEmail.value = "";
   newPassword.value = "";
   newRoles.value = [];
+}
+
+function startEdit(user: { id: number; email: string; is_active: boolean }) {
+  editingUserId.value = user.id;
+  editForm.email = user.email;
+  editForm.password = "";
+  editForm.is_active = user.is_active;
+}
+
+function cancelEdit() {
+  editingUserId.value = null;
+}
+
+async function saveEdit(userId: number) {
+  await adminStore.updateUser(userId, {
+    email: editForm.email,
+    ...(editForm.password ? { password: editForm.password } : {}),
+    is_active: editForm.is_active,
+  });
+  editingUserId.value = null;
 }
 </script>
 
@@ -37,13 +60,47 @@ async function handleCreateUser() {
           <th class="py-2">Email</th>
           <th>Roles</th>
           <th>Active</th>
+          <th></th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="user in adminStore.users" :key="user.id" class="border-b">
-          <td class="py-2">{{ user.email }}</td>
-          <td>{{ user.roles.join(", ") }}</td>
-          <td>{{ user.is_active ? "Yes" : "No" }}</td>
+          <template v-if="editingUserId === user.id">
+            <td class="py-2">
+              <input :data-testid="`email-input-${user.id}`" v-model="editForm.email" class="border rounded px-2 py-1" />
+            </td>
+            <td>{{ user.roles.join(", ") }}</td>
+            <td>
+              <input
+                :data-testid="`active-checkbox-${user.id}`"
+                type="checkbox"
+                v-model="editForm.is_active"
+              />
+            </td>
+            <td class="flex gap-2 items-center">
+              <input
+                :data-testid="`password-input-${user.id}`"
+                v-model="editForm.password"
+                type="password"
+                placeholder="Leave blank to keep"
+                class="border rounded px-2 py-1"
+              />
+              <button :data-testid="`save-user-${user.id}`" type="button" class="text-green-600" @click="saveEdit(user.id)">
+                Save
+              </button>
+              <button type="button" class="text-gray-600" @click="cancelEdit">Cancel</button>
+            </td>
+          </template>
+          <template v-else>
+            <td class="py-2">{{ user.email }}</td>
+            <td>{{ user.roles.join(", ") }}</td>
+            <td>{{ user.is_active ? "Yes" : "No" }}</td>
+            <td>
+              <button :data-testid="`edit-user-${user.id}`" type="button" class="text-blue-600" @click="startEdit(user)">
+                Edit
+              </button>
+            </td>
+          </template>
         </tr>
       </tbody>
     </table>
