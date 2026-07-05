@@ -41,3 +41,48 @@ def test_owner_can_list_all_versions_of_their_page(session):
     assert response.status_code == 200
     assert len(response.json()["versions"]) == 2
     app.dependency_overrides.clear()
+
+
+def test_reviewer_can_list_versions_of_a_page_they_do_not_own(session):
+    author = User(email="historyauthor2@example.com", hashed_password=hash_password("pw"))
+    session.add(author)
+    session.commit()
+    session.refresh(author)
+    editor_role = session.exec(select(Role).where(Role.name == "editor")).first()
+    if not editor_role:
+        editor_role = Role(name="editor")
+        session.add(editor_role)
+        session.commit()
+        session.refresh(editor_role)
+    session.add(UserRole(user_id=author.id, role_id=editor_role.id))
+    session.commit()
+
+    reviewer = User(email="historyreviewer@example.com", hashed_password=hash_password("pw"))
+    session.add(reviewer)
+    session.commit()
+    session.refresh(reviewer)
+    reviewer_role = session.exec(select(Role).where(Role.name == "reviewer")).first()
+    if not reviewer_role:
+        reviewer_role = Role(name="reviewer")
+        session.add(reviewer_role)
+        session.commit()
+        session.refresh(reviewer_role)
+    session.add(UserRole(user_id=reviewer.id, role_id=reviewer_role.id))
+    session.commit()
+
+    page = Page(slug="reviewer-visibility", title="Reviewer Visibility", created_by=author.id)
+    session.add(page)
+    session.commit()
+    session.refresh(page)
+    version = PageVersion(page_id=page.id, content_html="<p>v1</p>", status="draft", author_id=author.id, version_number=1)
+    session.add(version)
+    session.commit()
+
+    client = _client(session)
+    response = client.get(
+        f"/pages/{page.id}/versions",
+        headers={"Authorization": f"Bearer {create_access_token(reviewer.id)}"},
+    )
+    assert response.status_code == 200
+    assert len(response.json()["versions"]) == 1
+    app.dependency_overrides.clear()

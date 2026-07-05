@@ -68,7 +68,8 @@ def update_draft(
     _: None = Depends(require_roles("editor", "reviewer", "admin")),
 ):
     draft = _active_draft(session, page_id)
-    if not draft or draft.author_id != user.id:
+    roles = get_user_roles(session, user.id)
+    if not draft or (draft.author_id != user.id and not ({"admin", "reviewer"} & roles)):
         raise HTTPException(status_code=404, detail="No editable draft found for this page")
     if draft.status not in ("draft", "rejected"):
         raise HTTPException(status_code=409, detail="Draft is not editable in its current status")
@@ -88,7 +89,8 @@ def submit_for_review(
     _: None = Depends(require_roles("editor", "reviewer", "admin")),
 ):
     draft = _active_draft(session, page_id)
-    if not draft or draft.author_id != user.id or draft.status not in ("draft", "rejected"):
+    roles = get_user_roles(session, user.id)
+    if not draft or (draft.author_id != user.id and not ({"admin", "reviewer"} & roles)) or draft.status not in ("draft", "rejected"):
         raise HTTPException(status_code=409, detail="No submittable draft found")
     draft.status = "pending_review"
     session.add(draft)
@@ -256,7 +258,8 @@ def list_versions(
     page = session.get(Page, page_id)
     if not page:
         raise HTTPException(status_code=404, detail="Page not found")
-    if page.created_by != user.id and "admin" not in get_user_roles(session, user.id):
+    roles = get_user_roles(session, user.id)
+    if page.created_by != user.id and not ({"admin", "reviewer"} & roles):
         raise HTTPException(status_code=403, detail="Only the page owner or an admin can view version history")
     versions = session.exec(
         select(PageVersion).where(PageVersion.page_id == page_id).order_by(PageVersion.version_number.desc())

@@ -22,6 +22,38 @@ def _editor(session):
     return user
 
 
+def _admin(session):
+    user = User(email="admin-editor@example.com", hashed_password=hash_password("pw"))
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    role = session.exec(select(Role).where(Role.name == "admin")).first()
+    if not role:
+        role = Role(name="admin")
+        session.add(role)
+        session.commit()
+        session.refresh(role)
+    session.add(UserRole(user_id=user.id, role_id=role.id))
+    session.commit()
+    return user
+
+
+def _reviewer(session):
+    user = User(email="reviewer-editor@example.com", hashed_password=hash_password("pw"))
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    role = session.exec(select(Role).where(Role.name == "reviewer")).first()
+    if not role:
+        role = Role(name="reviewer")
+        session.add(role)
+        session.commit()
+        session.refresh(role)
+    session.add(UserRole(user_id=user.id, role_id=role.id))
+    session.commit()
+    return user
+
+
 def _client(session):
     app.dependency_overrides[get_session] = lambda: session
     return TestClient(app)
@@ -152,4 +184,66 @@ def test_pages_all_rejects_viewer_role(session):
         "/pages/all", headers={"Authorization": f"Bearer {create_access_token(viewer.id)}"}
     )
     assert response.status_code == 403
+    app.dependency_overrides.clear()
+
+
+def test_admin_can_update_another_users_draft(session):
+    editor = _editor(session)
+    admin = _admin(session)
+    client = _client(session)
+    page = client.post(
+        "/pages",
+        json={"slug": "owned-by-editor", "title": "Owned", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    response = client.put(
+        f"/pages/{page['id']}/draft",
+        json={"content_html": "<p>edited by admin</p>"},
+        headers=_auth_headers(admin),
+    )
+    assert response.status_code == 200
+    assert response.json()["version"]["content_html"] == "<p>edited by admin</p>"
+    app.dependency_overrides.clear()
+
+
+def test_reviewer_can_submit_another_users_draft(session):
+    editor = _editor(session)
+    reviewer = _reviewer(session)
+    client = _client(session)
+    page = client.post(
+        "/pages",
+        json={"slug": "owned-by-editor-2", "title": "Owned 2", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    response = client.post(f"/pages/{page['id']}/submit", headers=_auth_headers(reviewer))
+    assert response.status_code == 200
+    assert response.json()["version"]["status"] == "pending_review"
+    app.dependency_overrides.clear()
+
+
+def test_editor_cannot_update_another_editors_draft(session):
+    editor_a = _editor(session)
+    editor_b = User(email="editor-b@example.com", hashed_password=hash_password("pw"))
+    session.add(editor_b)
+    session.commit()
+    session.refresh(editor_b)
+    editor_role = session.exec(select(Role).where(Role.name == "editor")).first()
+    session.add(UserRole(user_id=editor_b.id, role_id=editor_role.id))
+    session.commit()
+
+    client = _client(session)
+    page = client.post(
+        "/pages",
+        json={"slug": "owned-by-editor-3", "title": "Owned 3", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor_a),
+    ).json()["page"]
+
+    response = client.put(
+        f"/pages/{page['id']}/draft",
+        json={"content_html": "<p>should fail</p>"},
+        headers=_auth_headers(editor_b),
+    )
+    assert response.status_code == 404
     app.dependency_overrides.clear()
