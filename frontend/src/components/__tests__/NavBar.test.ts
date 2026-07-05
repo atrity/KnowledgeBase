@@ -14,7 +14,9 @@ function makeRouter() {
       { path: "/login", name: "login", component: { template: "<div />" } },
       { path: "/editor", name: "editor", component: { template: "<div />" } },
       { path: "/review", name: "review", component: { template: "<div />" } },
-      { path: "/admin", name: "admin", component: { template: "<div />" } },
+      { path: "/admin/users", name: "admin-users", component: { template: "<div />" } },
+      { path: "/admin/pages", name: "admin-pages", component: { template: "<div />" } },
+      { path: "/admin/failed-searches", name: "admin-failed-searches", component: { template: "<div />" } },
     ],
   });
 }
@@ -34,10 +36,12 @@ describe("NavBar", () => {
     expect(wrapper.find('[data-testid="nav-login"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="nav-editor"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="nav-review"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="nav-admin"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="nav-admin-users"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="nav-admin-pages"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="nav-admin-failed-searches"]').exists()).toBe(false);
   });
 
-  it("shows the Admin link and a Logout button for an admin user", async () => {
+  it("shows the three admin links and a Logout button for an admin user", async () => {
     const router = makeRouter();
     const auth = useAuthStore();
     auth.accessToken = "tok123";
@@ -46,7 +50,9 @@ describe("NavBar", () => {
     const wrapper = mount(NavBar, { global: { plugins: [router] } });
     await router.isReady();
 
-    expect(wrapper.find('[data-testid="nav-admin"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="nav-admin-users"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="nav-admin-pages"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="nav-admin-failed-searches"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="nav-editor"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="nav-review"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="nav-login"]').exists()).toBe(false);
