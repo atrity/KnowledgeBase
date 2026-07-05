@@ -38,7 +38,7 @@ function handleSearch() {
           v-model="query"
           type="search"
           placeholder="Search for articles"
-          class="flex-1 rounded-l px-4 py-3 text-gray-900"
+          class="flex-1 rounded-l px-4 py-3 text-gray-900 bg-white"
         />
         <button type="submit" class="bg-blue-700 rounded-r px-4" aria-label="Search">🔍</button>
       </form>

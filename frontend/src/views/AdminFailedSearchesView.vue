@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
 import { useAdminStore } from "../stores/admin";
+import { formatDateTime } from "../utils/dateFormat";
 
 const adminStore = useAdminStore();
 
@@ -22,7 +23,7 @@ onMounted(() => adminStore.fetchFailedSearches());
         <tr v-for="row in adminStore.failedSearches" :key="row.query_text" class="border-b">
           <td class="py-2">{{ row.query_text }}</td>
           <td>{{ row.frequency }}</td>
-          <td>{{ row.last_searched_at }}</td>
+          <td>{{ formatDateTime(row.last_searched_at) }}</td>
         </tr>
       </tbody>
     </table>

@@ -58,6 +58,15 @@ describe("PublicHero", () => {
     expect(wrapper.text()).toContain("Hello! How can we help?");
   });
 
+  it("gives the search input a visible background so it isn't invisible against the blue header", async () => {
+    const router = makeRouter();
+    const wrapper = mount(PublicHero, { global: { plugins: [router] } });
+    await router.isReady();
+
+    const input = wrapper.find('[data-testid="hero-search-input"]');
+    expect(input.classes()).toContain("bg-white");
+  });
+
   it("submitting the search form navigates to /search with the query", async () => {
     const router = makeRouter();
     const pushSpy = vi.spyOn(router, "push");
