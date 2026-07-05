@@ -21,7 +21,7 @@ onMounted(async () => {
     version.value = await reviewStore.fetchVersion(versionId);
     content.value = version.value.content_html;
   } catch (err) {
-    error.value = "Could not load submission. It may already have been reviewed.";
+    error.value = "Could not load this submission. It may have already been reviewed.";
   } finally {
     loading.value = false;
   }
@@ -48,32 +48,31 @@ async function handleEditPublish() {
     <router-link to="/review" class="text-sm text-blue-600">← Back to queue</router-link>
     <p v-if="loading">Loading...</p>
     <p v-else-if="error" data-testid="review-detail-error" class="text-red-700">{{ error }}</p>
-    <template v-else>
+    <template v-else-if="version">
+      <h1 class="text-2xl font-bold">{{ version.page_title }}</h1>
+      <p class="text-sm text-gray-600">
+        Submitted by {{ version.author_email }}
+      </p>
       <div class="grid grid-cols-2 gap-4">
         <div data-testid="review-detail-editor">
           <RichTextEditor v-model="content" />
         </div>
-        <div data-testid="review-detail-preview" class="prose border rounded p-4" v-html="content"></div>
+        <div data-testid="review-detail-preview" class="prose max-w-none border rounded p-4" v-html="content"></div>
       </div>
       <textarea
         data-testid="review-detail-comment"
         v-model="comment"
-        placeholder="Comment"
-        class="border rounded p-2 w-full"
+        placeholder="Reviewer comment (required for reject)"
+        class="border rounded px-3 py-2"
       ></textarea>
       <div class="flex gap-2">
-        <button
-          type="button"
-          data-testid="review-detail-reject"
-          class="px-4 py-2 border rounded"
-          @click="handleReject"
-        >
+        <button type="button" data-testid="review-detail-reject" class="bg-red-600 text-white rounded px-4 py-2" @click="handleReject">
           Reject
         </button>
         <button
           type="button"
           data-testid="review-detail-edit-reject"
-          class="px-4 py-2 border rounded"
+          class="bg-orange-600 text-white rounded px-4 py-2"
           @click="handleEditReject"
         >
           Edit + Reject
@@ -81,7 +80,7 @@ async function handleEditPublish() {
         <button
           type="button"
           data-testid="review-detail-edit-publish"
-          class="px-4 py-2 border rounded bg-blue-600 text-white"
+          class="bg-green-600 text-white rounded px-4 py-2"
           @click="handleEditPublish"
         >
           Edit + Publish
