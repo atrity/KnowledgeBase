@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_, text
 from sqlmodel import Session, select
 from app.db import get_session
-from app.core.deps import get_current_user, require_roles
+from app.core.deps import get_current_user, require_roles, get_user_roles
 from app.models.user import User
 from app.models.page import Page, PageVersion
 from app.models.analytics import PageViewEvent, FailedSearchQuery
@@ -133,6 +133,56 @@ def search_pages(q: str = Query(...), session: Session = Depends(get_session)):
         session.add(FailedSearchQuery(query_text=q, result_count=0))
         session.commit()
     return {"results": matched}
+
+
+def _promote_to_published(session: Session, version: PageVersion) -> None:
+    prior_published = session.exec(
+        select(PageVersion)
+        .where(PageVersion.page_id == version.page_id)
+        .where(PageVersion.status == "published")
+    ).first()
+    if prior_published and prior_published.id != version.id:
+        prior_published.status = "superseded"
+        session.add(prior_published)
+    version.status = "published"
+    session.add(version)
+
+
+@router.post("/{page_id}/publish-direct")
+def publish_direct(
+    page_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_roles("admin")),
+):
+    draft = _active_draft(session, page_id)
+    if not draft:
+        raise HTTPException(status_code=404, detail="No draft/pending version to publish")
+    _promote_to_published(session, draft)
+    session.commit()
+    session.refresh(draft)
+    return {"version": draft}
+
+
+@router.post("/{page_id}/rollback/{version_id}")
+def rollback(
+    page_id: int,
+    version_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+    _: None = Depends(require_roles("editor", "reviewer", "admin")),
+):
+    version = session.get(PageVersion, version_id)
+    if not version or version.page_id != page_id or version.status != "superseded":
+        raise HTTPException(status_code=404, detail="No superseded version found")
+    page = session.get(Page, page_id)
+    if page.created_by != user.id:
+        if "admin" not in get_user_roles(session, user.id):
+            raise HTTPException(status_code=403, detail="Only the page owner or an admin can roll back")
+    _promote_to_published(session, version)
+    session.commit()
+    session.refresh(version)
+    return {"version": version}
 
 
 @router.get("/{slug}")
