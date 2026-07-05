@@ -134,8 +134,18 @@ async function handleSubmitForReview() {
         @input="onSlugInput"
       />
       <ParentPageCombobox v-model="parentId" :pages="pagesStore.allPages" />
-      <input v-model="metaTitle" placeholder="SEO title (optional)" class="border rounded px-3 py-2" />
-      <textarea v-model="metaDescription" placeholder="SEO description (optional)" class="border rounded px-3 py-2"></textarea>
+      <input
+        data-testid="edit-page-meta-title"
+        v-model="metaTitle"
+        placeholder="SEO title (optional)"
+        class="border rounded px-3 py-2"
+      />
+      <textarea
+        data-testid="edit-page-meta-description"
+        v-model="metaDescription"
+        placeholder="SEO description (optional)"
+        class="border rounded px-3 py-2"
+      ></textarea>
       <div class="grid grid-cols-2 gap-4">
         <RichTextEditor v-model="content" />
         <div data-testid="edit-page-preview" class="prose max-w-none border rounded p-4 overflow-auto" v-html="content"></div>

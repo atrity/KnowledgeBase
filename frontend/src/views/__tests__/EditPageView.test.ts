@@ -59,6 +59,28 @@ describe("EditPageView", () => {
     expect(wrapper.find('[data-testid="edit-page-preview"]').html()).toContain("current draft");
   });
 
+  it("loads the meta title/description and saves them together with the other fields", async () => {
+    const { wrapper, editorStore } = await mountView([{ id: 1, status: "draft", content_html: "<p>x</p>" }]);
+    const detailsSpy = vi.spyOn(editorStore, "updatePageDetails").mockResolvedValue({});
+    vi.spyOn(editorStore, "updateDraft").mockResolvedValue({});
+
+    expect((wrapper.find('[data-testid="edit-page-meta-title"]').element as HTMLInputElement).value).toBe(
+      "Existing Meta Title",
+    );
+    expect((wrapper.find('[data-testid="edit-page-meta-description"]').element as HTMLTextAreaElement).value).toBe(
+      "Existing meta description",
+    );
+
+    await wrapper.find('[data-testid="edit-page-meta-title"]').setValue("New SEO Title");
+    await wrapper.find('[data-testid="edit-page-save-draft"]').trigger("click");
+    await flushPromises();
+
+    expect(detailsSpy).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ meta_title: "New SEO Title", meta_description: "Existing meta description" }),
+    );
+  });
+
   it("does not auto-overwrite the loaded slug when the title is unchanged", async () => {
     const { wrapper } = await mountView([{ id: 1, status: "draft", content_html: "<p>x</p>" }]);
     await wrapper.vm.$nextTick();
