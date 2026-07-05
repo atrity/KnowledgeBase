@@ -67,6 +67,7 @@ function onPageChanged() {
           </button>
         </div>
       </div>
+      <p v-if="pageRows.length === 0" class="px-4 py-3 text-gray-600">You haven't created any pages yet.</p>
     </div>
 
     <AddPageModal

@@ -34,6 +34,17 @@ describe("EditorView", () => {
     expect(wrapper.find('[data-testid="editor-page-status-3"]').text()).toBe("draft");
   });
 
+  it("shows a placeholder message when the editor has no pages yet", async () => {
+    const pagesStore = usePagesStore();
+    vi.spyOn(pagesStore, "fetchMyPages").mockResolvedValue(undefined as any);
+    vi.spyOn(pagesStore, "fetchAllPages").mockResolvedValue(undefined as any);
+
+    const wrapper = mount(EditorView);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("You haven't created any pages yet.");
+  });
+
   it("opens the Add Page modal with the full page tree when the Add Page button is clicked", async () => {
     const pagesStore = usePagesStore();
     vi.spyOn(pagesStore, "fetchMyPages").mockImplementation(async () => {

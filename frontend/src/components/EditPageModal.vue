@@ -70,7 +70,7 @@ async function handleSubmitForReview() {
         </p>
         <div class="grid grid-cols-2 gap-4">
           <RichTextEditor v-model="content" />
-          <div data-testid="edit-page-preview" class="prose max-w-none border rounded p-4" v-html="content"></div>
+          <div data-testid="edit-page-preview" class="prose max-w-none border rounded p-4 overflow-auto" v-html="content"></div>
         </div>
         <p v-if="error" class="text-red-700">{{ error }}</p>
         <div class="flex gap-2 justify-end">
