@@ -57,4 +57,14 @@ describe("pages store", () => {
     expect(store.allPages).toHaveLength(2);
     expect(store.allPages[1].status).toBe("draft");
   });
+
+  it("fetchMyPages populates myPages from API", async () => {
+    (apiClient.get as any).mockResolvedValueOnce({
+      data: { pages: [{ id: 5, slug: "my-page", title: "My Page", parent_id: null, status: "draft" }] },
+    });
+    const store = usePagesStore();
+    await store.fetchMyPages();
+    expect(store.myPages).toHaveLength(1);
+    expect(store.myPages[0].slug).toBe("my-page");
+  });
 });

@@ -32,11 +32,12 @@ export interface PageVersionDetail {
 interface PagesState {
   tree: PageSummary[];
   allPages: PageSummary[];
+  myPages: PageSummary[];
   current: { page: PageDetail; version: PageVersionDetail } | null;
 }
 
 export const usePagesStore = defineStore("pages", {
-  state: (): PagesState => ({ tree: [], allPages: [], current: null }),
+  state: (): PagesState => ({ tree: [], allPages: [], myPages: [], current: null }),
   getters: {
     categories(state): Category[] {
       return state.tree
@@ -55,6 +56,10 @@ export const usePagesStore = defineStore("pages", {
     async fetchAllPages() {
       const response = await apiClient.get("/pages/all");
       this.allPages = response.data.pages;
+    },
+    async fetchMyPages() {
+      const response = await apiClient.get("/pages/mine");
+      this.myPages = response.data.pages;
     },
     async fetchBySlug(slug: string) {
       const response = await apiClient.get(`/pages/${slug}`);
