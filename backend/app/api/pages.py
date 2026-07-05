@@ -286,6 +286,38 @@ def rollback(
     return {"version": version}
 
 
+@router.get("/{page_id}/version-history")
+def public_version_history(
+    page_id: int,
+    session: Session = Depends(get_session),
+):
+    page = session.get(Page, page_id)
+    if not page:
+        raise HTTPException(status_code=404, detail="Page not found")
+    versions = session.exec(
+        select(PageVersion)
+        .where(PageVersion.page_id == page_id)
+        .where(PageVersion.status.in_(["published", "superseded"]))
+        .order_by(PageVersion.version_number.desc())
+    ).all()
+    result = []
+    for version in versions:
+        published_by = None
+        if version.reviewer_id is not None:
+            reviewer = session.get(User, version.reviewer_id)
+            published_by = reviewer.email if reviewer else None
+        result.append(
+            {
+                "id": version.id,
+                "version_number": version.version_number,
+                "status": version.status,
+                "created_at": version.created_at,
+                "published_by": published_by,
+            },
+        )
+    return {"version_history": result}
+
+
 @router.post("/{page_id}/new-draft", status_code=201)
 def create_new_draft(
     page_id: int,
