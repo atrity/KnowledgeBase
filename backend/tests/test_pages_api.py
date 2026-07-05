@@ -313,3 +313,53 @@ def test_submit_for_review_sets_submitted_at(session):
     assert response.status_code == 200
     assert response.json()["version"]["submitted_at"] is not None
     app.dependency_overrides.clear()
+
+
+def test_pages_mine_returns_only_own_pages_with_computed_status(session):
+    from app.models.page import PageVersion
+
+    editor = _editor(session)
+    other_editor = User(email="other-editor@example.com", hashed_password=hash_password("pw"))
+    session.add(other_editor)
+    session.commit()
+    session.refresh(other_editor)
+    editor_role = session.exec(select(Role).where(Role.name == "editor")).first()
+    session.add(UserRole(user_id=other_editor.id, role_id=editor_role.id))
+    session.commit()
+
+    client = _client(session)
+
+    own_page = client.post(
+        "/pages",
+        json={"slug": "my-own-page", "title": "My Own Page", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    client.post(
+        "/pages",
+        json={"slug": "someone-elses-page", "title": "Someone Else's Page", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(other_editor),
+    )
+
+    response = client.get("/pages/mine", headers=_auth_headers(editor))
+    assert response.status_code == 200
+    pages = response.json()["pages"]
+    slugs = [p["slug"] for p in pages]
+    assert "my-own-page" in slugs
+    assert "someone-elses-page" not in slugs
+    own = next(p for p in pages if p["slug"] == "my-own-page")
+    assert own["status"] == "draft"
+    assert own["id"] == own_page["id"]
+    app.dependency_overrides.clear()
+
+
+def test_pages_mine_rejects_viewer_role(session):
+    viewer = User(email="mine-viewer@example.com", hashed_password=hash_password("pw"))
+    session.add(viewer)
+    session.commit()
+    session.refresh(viewer)
+    client = _client(session)
+
+    response = client.get("/pages/mine", headers={"Authorization": f"Bearer {create_access_token(viewer.id)}"})
+    assert response.status_code == 403
+    app.dependency_overrides.clear()
