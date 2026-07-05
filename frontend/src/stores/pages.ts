@@ -8,6 +8,7 @@ export interface PageSummary {
   parent_id?: number | null;
   tags?: string[];
   meta_description?: string | null;
+  status?: string;
 }
 
 export interface Category {
@@ -30,11 +31,12 @@ export interface PageVersionDetail {
 
 interface PagesState {
   tree: PageSummary[];
+  allPages: PageSummary[];
   current: { page: PageDetail; version: PageVersionDetail } | null;
 }
 
 export const usePagesStore = defineStore("pages", {
-  state: (): PagesState => ({ tree: [], current: null }),
+  state: (): PagesState => ({ tree: [], allPages: [], current: null }),
   getters: {
     categories(state): Category[] {
       return state.tree
@@ -49,6 +51,10 @@ export const usePagesStore = defineStore("pages", {
     async fetchTree() {
       const response = await apiClient.get("/pages");
       this.tree = response.data.pages;
+    },
+    async fetchAllPages() {
+      const response = await apiClient.get("/pages/all");
+      this.allPages = response.data.pages;
     },
     async fetchBySlug(slug: string) {
       const response = await apiClient.get(`/pages/${slug}`);

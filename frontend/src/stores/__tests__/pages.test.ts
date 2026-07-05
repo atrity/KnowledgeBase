@@ -42,4 +42,19 @@ describe("pages store", () => {
       { page: store.tree[3], articleCount: 0 },
     ]);
   });
+
+  it("fetchAllPages populates allPages from the API", async () => {
+    (apiClient.get as any).mockResolvedValueOnce({
+      data: {
+        pages: [
+          { id: 1, slug: "intro", title: "Intro", parent_id: null, status: "published" },
+          { id: 2, slug: "intro-child", title: "Intro Child", parent_id: 1, status: "draft" },
+        ],
+      },
+    });
+    const store = usePagesStore();
+    await store.fetchAllPages();
+    expect(store.allPages).toHaveLength(2);
+    expect(store.allPages[1].status).toBe("draft");
+  });
 });
