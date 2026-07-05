@@ -28,4 +28,18 @@ describe("pages store", () => {
     expect(store.current?.page.slug).toBe("intro");
     expect(store.current?.version.content_html).toBe("<p>hi</p>");
   });
+
+  it("categories pairs top-level pages with their child counts", () => {
+    const store = usePagesStore();
+    store.tree = [
+      { id: 1, slug: "install", title: "Install", parent_id: null, meta_description: "How to install" },
+      { id: 2, slug: "install-web", title: "Install on web", parent_id: 1, meta_description: null },
+      { id: 3, slug: "install-mobile", title: "Install on mobile", parent_id: 1, meta_description: null },
+      { id: 4, slug: "faq", title: "FAQ", parent_id: null, meta_description: null },
+    ];
+    expect(store.categories).toEqual([
+      { page: store.tree[0], articleCount: 2 },
+      { page: store.tree[3], articleCount: 0 },
+    ]);
+  });
 });

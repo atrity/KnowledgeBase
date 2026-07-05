@@ -7,6 +7,12 @@ export interface PageSummary {
   title: string;
   parent_id?: number | null;
   tags?: string[];
+  meta_description?: string | null;
+}
+
+export interface Category {
+  page: PageSummary;
+  articleCount: number;
 }
 
 export interface PageDetail {
@@ -29,6 +35,16 @@ interface PagesState {
 
 export const usePagesStore = defineStore("pages", {
   state: (): PagesState => ({ tree: [], current: null }),
+  getters: {
+    categories(state): Category[] {
+      return state.tree
+        .filter((page) => page.parent_id == null)
+        .map((page) => ({
+          page,
+          articleCount: state.tree.filter((p) => p.parent_id === page.id).length,
+        }));
+    },
+  },
   actions: {
     async fetchTree() {
       const response = await apiClient.get("/pages");
