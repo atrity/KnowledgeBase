@@ -67,4 +67,19 @@ describe("pages store", () => {
     expect(store.myPages).toHaveLength(1);
     expect(store.myPages[0].slug).toBe("my-page");
   });
+
+  it("fetchPublicVersionHistory returns the published/superseded version list", async () => {
+    (apiClient.get as any).mockResolvedValueOnce({
+      data: {
+        version_history: [
+          { id: 1, version_number: 2, status: "published", created_at: "2026-07-05T09:00:00Z", published_by: "reviewer@example.com" },
+        ],
+      },
+    });
+    const store = usePagesStore();
+    const history = await store.fetchPublicVersionHistory(42);
+    expect(apiClient.get).toHaveBeenCalledWith("/pages/42/version-history");
+    expect(history).toHaveLength(1);
+    expect(history[0].published_by).toBe("reviewer@example.com");
+  });
 });

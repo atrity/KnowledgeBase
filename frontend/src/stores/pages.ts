@@ -75,6 +75,10 @@ export const usePagesStore = defineStore("pages", {
       const response = await apiClient.get(`/pages/${pageId}/versions`);
       return response.data.versions;
     },
+    async fetchPublicVersionHistory(pageId: number) {
+      const response = await apiClient.get(`/pages/${pageId}/version-history`);
+      return response.data.version_history;
+    },
     async rollback(pageId: number, versionId: number) {
       const response = await apiClient.post(`/pages/${pageId}/rollback/${versionId}`);
       return response.data;
