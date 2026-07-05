@@ -1,4 +1,5 @@
 <script setup lang="ts">
+defineOptions({ name: "EditPageModal" });
 import { ref, onMounted } from "vue";
 import RichTextEditor from "./RichTextEditor.vue";
 import { useEditorStore } from "../stores/editor";

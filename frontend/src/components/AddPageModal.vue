@@ -1,4 +1,5 @@
 <script setup lang="ts">
+defineOptions({ name: "AddPageModal" });
 import { ref } from "vue";
 import RichTextEditor from "./RichTextEditor.vue";
 import ParentPageCombobox from "./ParentPageCombobox.vue";
