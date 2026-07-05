@@ -1,6 +1,7 @@
 import pytest
 from fastapi import FastAPI, Depends
 from fastapi.testclient import TestClient
+from sqlmodel import select
 from app.db import get_session
 from app.models.user import User, Role, UserRole
 from app.core.security import hash_password, create_access_token
@@ -61,10 +62,12 @@ def test_require_roles_allows_user_with_role(session):
     session.add(user)
     session.commit()
     session.refresh(user)
-    role = Role(name="admin")
-    session.add(role)
-    session.commit()
-    session.refresh(role)
+    role = session.exec(select(Role).where(Role.name == "admin")).first()
+    if not role:
+        role = Role(name="admin")
+        session.add(role)
+        session.commit()
+        session.refresh(role)
     session.add(UserRole(user_id=user.id, role_id=role.id))
     session.commit()
     token = create_access_token(user.id)

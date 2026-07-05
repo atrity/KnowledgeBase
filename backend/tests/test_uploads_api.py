@@ -1,6 +1,7 @@
 import io
 from unittest.mock import patch
 from fastapi.testclient import TestClient
+from sqlmodel import select
 from app.main import app
 from app.db import get_session
 from app.models.user import User, Role, UserRole
@@ -17,10 +18,12 @@ def _editor(session):
     session.add(user)
     session.commit()
     session.refresh(user)
-    role = Role(name="editor")
-    session.add(role)
-    session.commit()
-    session.refresh(role)
+    role = session.exec(select(Role).where(Role.name == "editor")).first()
+    if not role:
+        role = Role(name="editor")
+        session.add(role)
+        session.commit()
+        session.refresh(role)
     session.add(UserRole(user_id=user.id, role_id=role.id))
     session.commit()
     return user

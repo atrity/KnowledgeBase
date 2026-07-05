@@ -1,5 +1,16 @@
+from sqlmodel import select
 from app.models.user import User, Role, UserRole
 from app.core.security import hash_password
+
+
+def _get_or_create_role(session, name):
+    role = session.exec(select(Role).where(Role.name == name)).first()
+    if not role:
+        role = Role(name=name)
+        session.add(role)
+        session.commit()
+        session.refresh(role)
+    return role
 
 
 def test_user_can_be_assigned_multiple_roles(session):
@@ -8,13 +19,8 @@ def test_user_can_be_assigned_multiple_roles(session):
     session.commit()
     session.refresh(user)
 
-    editor_role = Role(name="editor")
-    reviewer_role = Role(name="reviewer")
-    session.add(editor_role)
-    session.add(reviewer_role)
-    session.commit()
-    session.refresh(editor_role)
-    session.refresh(reviewer_role)
+    editor_role = _get_or_create_role(session, "editor")
+    reviewer_role = _get_or_create_role(session, "reviewer")
 
     session.add(UserRole(user_id=user.id, role_id=editor_role.id))
     session.add(UserRole(user_id=user.id, role_id=reviewer_role.id))
