@@ -29,3 +29,4 @@ class PageVersion(SQLModel, table=True):
     version_number: int
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     reviewed_at: datetime | None = Field(default=None)
+    submitted_at: datetime | None = Field(default=None)

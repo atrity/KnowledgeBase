@@ -298,3 +298,18 @@ def test_new_draft_404_when_no_published_version(session):
     response = client.post(f"/pages/{page.id}/new-draft", headers=_auth_headers(admin))
     assert response.status_code == 404
     app.dependency_overrides.clear()
+
+
+def test_submit_for_review_sets_submitted_at(session):
+    editor = _editor(session)
+    client = _client(session)
+    page = client.post(
+        "/pages",
+        json={"slug": "submitted-at-check", "title": "Submitted At Check", "content_html": "<p>v1</p>"},
+        headers=_auth_headers(editor),
+    ).json()["page"]
+
+    response = client.post(f"/pages/{page['id']}/submit", headers=_auth_headers(editor))
+    assert response.status_code == 200
+    assert response.json()["version"]["submitted_at"] is not None
+    app.dependency_overrides.clear()

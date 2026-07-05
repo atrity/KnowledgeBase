@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_, text
 from sqlmodel import Session, select
@@ -93,6 +94,7 @@ def submit_for_review(
     if not draft or (draft.author_id != user.id and not ({"admin", "reviewer"} & roles)) or draft.status not in ("draft", "rejected"):
         raise HTTPException(status_code=409, detail="No submittable draft found")
     draft.status = "pending_review"
+    draft.submitted_at = datetime.now(timezone.utc)
     session.add(draft)
     session.commit()
     session.refresh(draft)
