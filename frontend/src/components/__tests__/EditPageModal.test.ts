@@ -57,6 +57,29 @@ describe("EditPageModal", () => {
     expect(wrapper.emitted("close")).toBeTruthy();
   });
 
+  it("disables Save Draft and Submit for Review, and shows a notice, when the active draft is pending_review", async () => {
+    const editorStore = useEditorStore();
+    vi.spyOn(editorStore, "fetchVersions").mockResolvedValue([
+      { id: 2, status: "pending_review", content_html: "<p>awaiting review</p>" },
+    ]);
+    const updateSpy = vi.spyOn(editorStore, "updateDraft");
+    const submitSpy = vi.spyOn(editorStore, "submitForReview");
+
+    const wrapper = mount(EditPageModal, { props: { page: { id: 7, title: "Test Page", status: "pending_review" } } });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="edit-page-pending-review-notice"]').exists()).toBe(true);
+    const saveButton = wrapper.find('[data-testid="edit-page-save-draft"]');
+    const submitButton = wrapper.find('[data-testid="edit-page-submit-review"]');
+    expect((saveButton.element as HTMLButtonElement).disabled).toBe(true);
+    expect((submitButton.element as HTMLButtonElement).disabled).toBe(true);
+
+    await saveButton.trigger("click");
+    await submitButton.trigger("click");
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(submitSpy).not.toHaveBeenCalled();
+  });
+
   it("emits close when Cancel is clicked", async () => {
     const editorStore = useEditorStore();
     vi.spyOn(editorStore, "fetchVersions").mockResolvedValue([

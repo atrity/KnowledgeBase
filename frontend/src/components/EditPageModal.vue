@@ -11,6 +11,7 @@ const editorStore = useEditorStore();
 const content = ref("");
 const loading = ref(true);
 const error = ref("");
+const isPendingReview = ref(false);
 
 const ACTIVE_DRAFT_STATUSES = ["draft", "pending_review", "rejected"];
 
@@ -20,6 +21,7 @@ onMounted(async () => {
     const activeDraft = versions.find((v: any) => ACTIVE_DRAFT_STATUSES.includes(v.status));
     if (activeDraft) {
       content.value = activeDraft.content_html;
+      isPendingReview.value = activeDraft.status === "pending_review";
     } else {
       const newDraft = await editorStore.createDraftFromPublished(props.page.id);
       content.value = newDraft.content_html;
@@ -32,6 +34,7 @@ onMounted(async () => {
 });
 
 async function handleSaveDraft() {
+  if (isPendingReview.value) return;
   error.value = "";
   try {
     await editorStore.updateDraft(props.page.id, content.value);
@@ -43,6 +46,7 @@ async function handleSaveDraft() {
 }
 
 async function handleSubmitForReview() {
+  if (isPendingReview.value) return;
   error.value = "";
   try {
     await editorStore.updateDraft(props.page.id, content.value);
@@ -61,19 +65,29 @@ async function handleSubmitForReview() {
       <h2 class="text-xl font-bold">Edit: {{ page.title }}</h2>
       <p v-if="loading">Loading...</p>
       <template v-else>
+        <p v-if="isPendingReview" data-testid="edit-page-pending-review-notice" class="text-amber-700">
+          This page is awaiting review and cannot be edited until the review is complete.
+        </p>
         <RichTextEditor v-model="content" />
         <p v-if="error" class="text-red-700">{{ error }}</p>
         <div class="flex gap-2 justify-end">
           <button type="button" data-testid="edit-page-cancel" class="bg-gray-200 rounded px-4 py-2" @click="emit('close')">
             Cancel
           </button>
-          <button type="button" data-testid="edit-page-save-draft" class="bg-gray-200 rounded px-4 py-2" @click="handleSaveDraft">
+          <button
+            type="button"
+            data-testid="edit-page-save-draft"
+            class="bg-gray-200 rounded px-4 py-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            :disabled="isPendingReview"
+            @click="handleSaveDraft"
+          >
             Save Draft
           </button>
           <button
             type="button"
             data-testid="edit-page-submit-review"
-            class="bg-blue-600 text-white rounded px-4 py-2"
+            class="bg-blue-600 text-white rounded px-4 py-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            :disabled="isPendingReview"
             @click="handleSubmitForReview"
           >
             Submit for Review
