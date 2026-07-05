@@ -4,6 +4,7 @@ from app.api.pages import router as pages_router
 from app.api.review import router as review_router
 from app.api.admin import router as admin_router
 from app.api.uploads import router as uploads_router
+from app.api.admin_reports import router as admin_reports_router
 
 app = FastAPI(title="Knowledge Base API")
 app.include_router(auth_router)
@@ -11,6 +12,7 @@ app.include_router(pages_router)
 app.include_router(review_router)
 app.include_router(admin_router)
 app.include_router(uploads_router)
+app.include_router(admin_reports_router)
 
 
 @app.get("/health")

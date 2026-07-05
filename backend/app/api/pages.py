@@ -5,8 +5,9 @@ from app.db import get_session
 from app.core.deps import get_current_user, require_roles, get_user_roles
 from app.models.user import User
 from app.models.page import Page, PageVersion
-from app.models.analytics import PageViewEvent, FailedSearchQuery
+from app.models.analytics import PageViewEvent, FailedSearchQuery, Rating
 from app.schemas.page import CreatePageRequest, UpdateDraftRequest
+from app.schemas.analytics import RatingRequest
 from app.services.sanitize import sanitize_html
 
 router = APIRouter(prefix="/pages", tags=["pages"])
@@ -199,3 +200,20 @@ def get_page_by_slug(slug: str, session: Session = Depends(get_session)):
     session.commit()
     session.refresh(page)
     return {"page": page, "version": version}
+
+
+@router.post("/{slug}/rating")
+def rate_page(slug: str, payload: RatingRequest, session: Session = Depends(get_session)):
+    page = session.exec(select(Page).where(Page.slug == slug)).first()
+    if not page:
+        raise HTTPException(status_code=404, detail="Page not found")
+    existing = session.exec(
+        select(Rating).where(Rating.page_id == page.id).where(Rating.session_id == payload.session_id)
+    ).first()
+    if existing:
+        existing.score = payload.score
+        session.add(existing)
+    else:
+        session.add(Rating(page_id=page.id, session_id=payload.session_id, score=payload.score))
+    session.commit()
+    return {"ok": True}
