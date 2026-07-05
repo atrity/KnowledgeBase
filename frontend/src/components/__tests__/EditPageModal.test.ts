@@ -91,4 +91,22 @@ describe("EditPageModal", () => {
     await wrapper.find('[data-testid="edit-page-cancel"]').trigger("click");
     expect(wrapper.emitted("close")).toBeTruthy();
   });
+
+  it("renders a live preview pane that mirrors the editor content", async () => {
+    const editorStore = useEditorStore();
+    vi.spyOn(editorStore, "fetchVersions").mockResolvedValue([
+      { id: 2, status: "draft", content_html: "<p>current draft</p>" },
+    ]);
+
+    const wrapper = mount(EditPageModal, { props: { page: { id: 7, title: "Test Page", status: "draft" } } });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="edit-page-preview"]').html()).toContain("current draft");
+
+    const editor = wrapper.findComponent({ name: "RichTextEditor" });
+    await editor.vm.$emit("update:modelValue", "<p>edited preview check</p>");
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('[data-testid="edit-page-preview"]').html()).toContain("edited preview check");
+  });
 });

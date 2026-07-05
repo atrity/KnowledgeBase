@@ -68,7 +68,10 @@ async function handleSubmitForReview() {
         <p v-if="isPendingReview" data-testid="edit-page-pending-review-notice" class="text-amber-700">
           This page is awaiting review and cannot be edited until the review is complete.
         </p>
-        <RichTextEditor v-model="content" />
+        <div class="grid grid-cols-2 gap-4">
+          <RichTextEditor v-model="content" />
+          <div data-testid="edit-page-preview" class="prose max-w-none border rounded p-4" v-html="content"></div>
+        </div>
         <p v-if="error" class="text-red-700">{{ error }}</p>
         <div class="flex gap-2 justify-end">
           <button type="button" data-testid="edit-page-cancel" class="bg-gray-200 rounded px-4 py-2" @click="emit('close')">
