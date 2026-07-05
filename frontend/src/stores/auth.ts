@@ -18,6 +18,12 @@ export const useAuthStore = defineStore("auth", {
       this.accessToken = response.data.access_token;
       setAccessToken(this.accessToken);
       this.user = { id: 0, email };
+      await this.fetchCurrentUserRoles();
+    },
+    async fetchCurrentUserRoles() {
+      const response = await apiClient.get("/auth/me");
+      this.user = { id: response.data.id, email: response.data.email };
+      this.roles = response.data.roles;
     },
     async logout() {
       await apiClient.post("/auth/logout");
