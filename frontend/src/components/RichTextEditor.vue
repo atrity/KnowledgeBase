@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from "vue";
+import { onBeforeUnmount, ref, watch } from "vue";
 import { useEditor, EditorContent } from "@tiptap/vue-3";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
@@ -13,6 +13,9 @@ import { apiClient } from "../api/client";
 const props = defineProps<{ modelValue: string }>();
 const emit = defineEmits<{ (e: "update:modelValue", value: string): void }>();
 
+const uploading = ref(false);
+const uploadError = ref("");
+
 const editor = useEditor({
   content: props.modelValue,
   extensions: [
@@ -24,6 +27,11 @@ const editor = useEditor({
     TableHeader,
     Youtube,
   ],
+  editorProps: {
+    attributes: {
+      class: "prose max-w-none p-4 min-h-[500px] focus:outline-none",
+    },
+  },
   onUpdate: ({ editor }) => {
     emit("update:modelValue", editor.getHTML());
   },
@@ -42,42 +50,90 @@ onBeforeUnmount(() => {
   editor.value?.destroy();
 });
 
-async function insertImage() {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = "image/*";
-  input.onchange = async () => {
-    const file = input.files?.[0];
-    if (!file) return;
+async function uploadImage(file: File) {
+  uploadError.value = "";
+  uploading.value = true;
+  try {
     const formData = new FormData();
     formData.append("file", file);
     const response = await apiClient.post("/uploads/image", formData);
     editor.value?.chain().focus().setImage({ src: response.data.url }).run();
+  } catch {
+    uploadError.value = "Image upload failed. Please try again.";
+  } finally {
+    uploading.value = false;
+  }
+}
+
+function insertImage() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.onchange = () => {
+    const file = input.files?.[0];
+    if (file) uploadImage(file);
   };
   input.click();
 }
 
 function insertVideo() {
-  const url = window.prompt("YouTube/Vimeo URL:");
+  const url = window.prompt("YouTube URL:");
   if (url) {
     editor.value?.chain().focus().setYoutubeVideo({ src: url }).run();
   }
 }
 
 function insertTable() {
-  editor.value?.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run();
+  editor.value?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
 }
+
+function btnClass(active = false) {
+  return [
+    "px-2 py-1 rounded text-sm leading-none",
+    active ? "bg-blue-100 text-blue-800" : "text-gray-700 hover:bg-gray-100",
+  ];
+}
+
+defineExpose({ uploadImage });
 </script>
 
 <template>
-  <div class="border rounded">
-    <div class="flex gap-2 border-b p-2">
-      <button data-testid="toolbar-bold" type="button" class="font-bold px-2" @click="editor?.chain().focus().toggleBold().run()">B</button>
-      <button type="button" class="italic px-2" @click="editor?.chain().focus().toggleItalic().run()">I</button>
-      <button type="button" class="px-2" @click="insertImage">Image</button>
-      <button type="button" class="px-2" @click="insertVideo">Video</button>
-      <button type="button" class="px-2" @click="insertTable">Table</button>
+  <div class="border rounded-lg bg-white">
+    <div v-if="editor" class="flex flex-wrap items-center gap-1 border-b p-2 sticky top-0 bg-white rounded-t-lg z-10">
+      <button type="button" :class="btnClass(editor.isActive('paragraph'))" title="Paragraph" @click="editor.chain().focus().setParagraph().run()">¶</button>
+      <button type="button" data-testid="toolbar-h1" :class="btnClass(editor.isActive('heading', { level: 1 }))" title="Heading 1" @click="editor.chain().focus().toggleHeading({ level: 1 }).run()">H1</button>
+      <button type="button" data-testid="toolbar-h2" :class="btnClass(editor.isActive('heading', { level: 2 }))" title="Heading 2" @click="editor.chain().focus().toggleHeading({ level: 2 }).run()">H2</button>
+      <button type="button" data-testid="toolbar-h3" :class="btnClass(editor.isActive('heading', { level: 3 }))" title="Heading 3" @click="editor.chain().focus().toggleHeading({ level: 3 }).run()">H3</button>
+      <span class="w-px h-5 bg-gray-200 mx-1"></span>
+      <button type="button" data-testid="toolbar-bold" :class="[btnClass(editor.isActive('bold')), 'font-bold']" title="Bold" @click="editor.chain().focus().toggleBold().run()">B</button>
+      <button type="button" :class="[btnClass(editor.isActive('italic')), 'italic']" title="Italic" @click="editor.chain().focus().toggleItalic().run()">I</button>
+      <button type="button" :class="[btnClass(editor.isActive('strike')), 'line-through']" title="Strikethrough" @click="editor.chain().focus().toggleStrike().run()">S</button>
+      <span class="w-px h-5 bg-gray-200 mx-1"></span>
+      <button type="button" data-testid="toolbar-bullet-list" :class="btnClass(editor.isActive('bulletList'))" title="Bullet list" @click="editor.chain().focus().toggleBulletList().run()">• List</button>
+      <button type="button" data-testid="toolbar-ordered-list" :class="btnClass(editor.isActive('orderedList'))" title="Numbered list" @click="editor.chain().focus().toggleOrderedList().run()">1. List</button>
+      <button type="button" :class="btnClass(editor.isActive('blockquote'))" title="Blockquote" @click="editor.chain().focus().toggleBlockquote().run()">❝</button>
+      <button type="button" :class="btnClass(editor.isActive('codeBlock'))" title="Code block" @click="editor.chain().focus().toggleCodeBlock().run()">{ }</button>
+      <button type="button" :class="btnClass()" title="Horizontal rule" @click="editor.chain().focus().setHorizontalRule().run()">―</button>
+      <span class="w-px h-5 bg-gray-200 mx-1"></span>
+      <button type="button" data-testid="toolbar-image" :class="btnClass()" :disabled="uploading" title="Upload image" @click="insertImage">
+        {{ uploading ? "Uploading…" : "🖼 Image" }}
+      </button>
+      <button type="button" data-testid="toolbar-video" :class="btnClass()" title="Embed YouTube video" @click="insertVideo">▶ Video</button>
+      <button type="button" data-testid="toolbar-table" :class="btnClass()" title="Insert table" @click="insertTable">⊞ Table</button>
+      <span class="w-px h-5 bg-gray-200 mx-1"></span>
+      <button type="button" data-testid="toolbar-undo" :class="btnClass()" title="Undo" @click="editor.chain().focus().undo().run()">↺</button>
+      <button type="button" data-testid="toolbar-redo" :class="btnClass()" title="Redo" @click="editor.chain().focus().redo().run()">↻</button>
     </div>
-    <editor-content :editor="editor" class="prose p-4 min-h-[200px]" />
+    <div v-if="editor?.isActive('table')" class="flex flex-wrap items-center gap-1 border-b p-2 bg-gray-50 text-sm">
+      <button type="button" :class="btnClass()" @click="editor!.chain().focus().addRowAfter().run()">+ Row</button>
+      <button type="button" :class="btnClass()" @click="editor!.chain().focus().addColumnAfter().run()">+ Column</button>
+      <button type="button" :class="btnClass()" @click="editor!.chain().focus().deleteRow().run()">− Row</button>
+      <button type="button" :class="btnClass()" @click="editor!.chain().focus().deleteColumn().run()">− Column</button>
+      <button type="button" :class="[btnClass(), 'text-red-700']" @click="editor!.chain().focus().deleteTable().run()">Delete table</button>
+    </div>
+    <p v-if="uploadError" data-testid="editor-upload-error" class="text-red-700 text-sm px-4 pt-2">
+      {{ uploadError }}
+    </p>
+    <editor-content :editor="editor" class="max-h-[75vh] overflow-y-auto" />
   </div>
 </template>
