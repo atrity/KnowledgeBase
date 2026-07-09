@@ -21,6 +21,7 @@ async function handleLogout() {
       <router-link data-testid="nav-admin-users" to="/admin/users">Users</router-link>
       <router-link data-testid="nav-admin-pages" to="/admin/pages">Pages</router-link>
       <router-link data-testid="nav-admin-failed-searches" to="/admin/failed-searches">Failed Searches</router-link>
+      <router-link data-testid="nav-admin-settings" to="/admin/settings">Settings</router-link>
     </template>
     <div class="flex-1"></div>
     <router-link v-if="!auth.isAuthenticated" data-testid="nav-login" to="/login">Log in</router-link>

@@ -93,6 +93,12 @@ export const router = createRouter({
       component: () => import("../views/AdminFailedSearchesView.vue"),
       meta: { requiresRole: "admin" },
     },
+    {
+      path: "/admin/settings",
+      name: "admin-settings",
+      component: () => import("../views/AdminSettingsView.vue"),
+      meta: { requiresRole: "admin" },
+    },
   ],
 });
 
