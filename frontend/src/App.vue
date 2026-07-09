@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { onMounted } from "vue";
 import { useRoute } from "vue-router";
 import NavBar from "./components/NavBar.vue";
+import { useSettingsStore } from "./stores/settings";
 
 const route = useRoute();
+const settingsStore = useSettingsStore();
+onMounted(() => settingsStore.fetchSiteSettings());
 </script>
 
 <template>
