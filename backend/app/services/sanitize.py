@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
@@ -19,13 +20,13 @@ _ALLOWED_ATTRIBUTES = {
 }
 
 
-def _is_trusted_iframe_host(hostname: str | None) -> bool:
+def _is_trusted_iframe_host(hostname: str | None, extra_hosts: tuple[str, ...] = ()) -> bool:
     if not hostname:
         return False
     hostname = hostname.lower()
     return any(
         hostname == trusted or hostname.endswith("." + trusted)
-        for trusted in _TRUSTED_IFRAME_HOSTS
+        for trusted in (*_TRUSTED_IFRAME_HOSTS, *extra_hosts)
     )
 
 
@@ -47,8 +48,9 @@ class _IframeFilter(HTMLParser):
     # force normal tag-by-tag tokenization of iframe content.
     CDATA_CONTENT_ELEMENTS = ("script", "style")
 
-    def __init__(self) -> None:
+    def __init__(self, extra_hosts: Iterable[str] = ()) -> None:
         super().__init__(convert_charrefs=False)
+        self._extra_hosts = tuple(h.lower() for h in extra_hosts)
         self._out: list[str] = []
         # Stack with one entry per currently-open <iframe>, holding whether
         # THAT iframe (by itself, ignoring ancestors) was trusted. Using a
@@ -76,7 +78,7 @@ class _IframeFilter(HTMLParser):
             hostname = urlsplit(src).hostname
         except ValueError:
             return False
-        return _is_trusted_iframe_host(hostname)
+        return _is_trusted_iframe_host(hostname, self._extra_hosts)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag.lower() == "iframe":
@@ -142,15 +144,15 @@ class _IframeFilter(HTMLParser):
         return "".join(self._out)
 
 
-def _clean_iframe_src(html: str) -> str:
-    parser = _IframeFilter()
+def _clean_iframe_src(html: str, extra_hosts: Iterable[str] = ()) -> str:
+    parser = _IframeFilter(extra_hosts)
     parser.feed(html)
     parser.close()
     return parser.get_output()
 
 
-def sanitize_html(raw_html: str) -> str:
-    pre_cleaned = _clean_iframe_src(raw_html)
+def sanitize_html(raw_html: str, extra_iframe_hosts: Iterable[str] = ()) -> str:
+    pre_cleaned = _clean_iframe_src(raw_html, extra_iframe_hosts)
     return nh3.clean(
         pre_cleaned,
         tags=_ALLOWED_TAGS,

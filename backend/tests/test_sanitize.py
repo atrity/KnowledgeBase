@@ -126,3 +126,21 @@ def test_video_download_and_pip_suppression_attributes_survive():
     result = sanitize_html(html)
     assert 'controlslist="nodownload"' in result
     assert "disablepictureinpicture" in result
+
+
+def test_extra_iframe_host_is_trusted_when_passed():
+    html = '<iframe src="https://scribehow.com/embed-preview/abc?as=video"></iframe>'
+    assert "scribehow.com" in sanitize_html(html, extra_iframe_hosts=["scribehow.com"])
+    assert "scribehow.com" not in sanitize_html(html)
+
+
+def test_extra_iframe_host_subdomain_matches():
+    html = '<iframe src="https://app.scribehow.com/embed/abc"></iframe>'
+    assert "app.scribehow.com" in sanitize_html(html, extra_iframe_hosts=["scribehow.com"])
+
+
+def test_builtin_hosts_still_trusted_alongside_extras():
+    html = '<iframe src="https://www.youtube.com/embed/xyz"></iframe><iframe src="https://evil.example.com/x"></iframe>'
+    result = sanitize_html(html, extra_iframe_hosts=["scribehow.com"])
+    assert "youtube.com" in result
+    assert "evil.example.com" not in result
