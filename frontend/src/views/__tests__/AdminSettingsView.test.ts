@@ -21,4 +21,23 @@ describe("AdminSettingsView", () => {
     expect(updateSpy).toHaveBeenCalledWith("shi");
     expect(wrapper.find('[data-testid="admin-theme-saved-message"]').exists()).toBe(true);
   });
+
+  it("adds, removes, and saves trusted embed hosts", async () => {
+    const settingsStore = useSettingsStore();
+    settingsStore.trustedIframeHosts = ["loom.com"];
+    vi.spyOn(settingsStore, "fetchSiteSettings").mockResolvedValue();
+    const updateSpy = vi.spyOn(settingsStore, "updateTrustedIframeHosts").mockResolvedValue();
+
+    const wrapper = mount(AdminSettingsView);
+    await flushPromises();
+
+    await wrapper.find('[data-testid="admin-host-input"]').setValue("ScribeHow.com");
+    await wrapper.find('[data-testid="admin-host-add"]').trigger("click");
+    await wrapper.find('[data-testid="admin-host-remove-loom.com"]').trigger("click");
+    await wrapper.find('[data-testid="admin-hosts-save"]').trigger("click");
+    await flushPromises();
+
+    expect(updateSpy).toHaveBeenCalledWith(["scribehow.com"]);
+    expect(wrapper.find('[data-testid="admin-hosts-saved-message"]').exists()).toBe(true);
+  });
 });

@@ -32,6 +32,23 @@ describe("settings store", () => {
     expect(store.publicTheme).toBe("classic");
   });
 
+  it("loads and updates trusted iframe hosts", async () => {
+    const store = useSettingsStore();
+    expect(store.trustedIframeHosts).toEqual([]);
+    vi.mocked(apiClient.get).mockResolvedValue({
+      data: { public_theme: "classic", trusted_iframe_hosts: ["scribehow.com"] },
+    });
+    await store.fetchSiteSettings();
+    expect(store.trustedIframeHosts).toEqual(["scribehow.com"]);
+
+    vi.mocked(apiClient.put).mockResolvedValue({ data: {} });
+    await store.updateTrustedIframeHosts(["scribehow.com", "loom.com"]);
+    expect(apiClient.put).toHaveBeenCalledWith("/settings/site", {
+      trusted_iframe_hosts: ["scribehow.com", "loom.com"],
+    });
+    expect(store.trustedIframeHosts).toEqual(["scribehow.com", "loom.com"]);
+  });
+
   it("updates the theme via PUT", async () => {
     const store = useSettingsStore();
     vi.mocked(apiClient.put).mockResolvedValue({ data: { public_theme: "klevu" } });
