@@ -28,6 +28,8 @@ export interface PageDetail {
 
 export interface PageVersionDetail {
   content_html: string;
+  created_at?: string;
+  reviewed_at?: string | null;
 }
 
 interface PagesState {
