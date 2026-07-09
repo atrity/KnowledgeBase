@@ -56,15 +56,7 @@ describe("EditPageView", () => {
 
     expect((wrapper.find('[data-testid="edit-page-title"]').element as HTMLInputElement).value).toBe("Existing Page");
     expect((wrapper.find('[data-testid="edit-page-slug"]').element as HTMLInputElement).value).toBe("existing-page");
-    await wrapper.find('[data-testid="edit-page-preview-toggle"]').trigger("click");
     expect(wrapper.find('[data-testid="edit-page-preview"]').html()).toContain("current draft");
-  });
-
-  it("hides the preview until the toggle is clicked", async () => {
-    const { wrapper } = await mountView([{ id: 1, status: "draft", content_html: "<p>current draft</p>" }]);
-    expect(wrapper.find('[data-testid="edit-page-preview"]').exists()).toBe(false);
-    await wrapper.find('[data-testid="edit-page-preview-toggle"]').trigger("click");
-    expect(wrapper.find('[data-testid="edit-page-preview"]').exists()).toBe(true);
   });
 
   it("loads the meta title/description and saves them together with the other fields", async () => {
@@ -109,7 +101,6 @@ describe("EditPageView", () => {
       },
     );
     expect(vi.mocked(editorStore.createDraftFromPublished)).toHaveBeenCalledWith(7);
-    await wrapper.find('[data-testid="edit-page-preview-toggle"]').trigger("click");
     expect(wrapper.find('[data-testid="edit-page-preview"]').html()).not.toContain("live content");
   });
 

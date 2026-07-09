@@ -79,19 +79,12 @@ describe("AddPageView", () => {
     expect(pushSpy).toHaveBeenCalledWith("/editor");
   });
 
-  it("hides the preview until the toggle is clicked", async () => {
-    const { wrapper } = await mountView();
-    expect(wrapper.find('[data-testid="add-page-preview"]').exists()).toBe(false);
-    await wrapper.find('[data-testid="add-page-preview-toggle"]').trigger("click");
-    expect(wrapper.find('[data-testid="add-page-preview"]').exists()).toBe(true);
-  });
-
-  it("shows a preview pane that mirrors the editor content when toggled", async () => {
+  it("shows a live preview pane that mirrors the editor content", async () => {
     const { wrapper } = await mountView();
 
     const editor = wrapper.findComponent({ name: "RichTextEditor" });
     await editor.vm.$emit("update:modelValue", "<p>live preview check</p>");
-    await wrapper.find('[data-testid="add-page-preview-toggle"]').trigger("click");
+    await wrapper.vm.$nextTick();
 
     expect(wrapper.find('[data-testid="add-page-preview"]').html()).toContain("live preview check");
   });

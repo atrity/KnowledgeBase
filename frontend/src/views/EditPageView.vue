@@ -25,7 +25,6 @@ const content = ref("");
 const loading = ref(true);
 const error = ref("");
 const isPendingReview = ref(false);
-const showPreview = ref(false);
 
 const ACTIVE_DRAFT_STATUSES = ["draft", "pending_review", "rejected"];
 
@@ -147,24 +146,15 @@ async function handleSubmitForReview() {
         placeholder="SEO description (optional)"
         class="border rounded px-3 py-2"
       ></textarea>
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg font-semibold">Content</h2>
-        <button
-          type="button"
-          data-testid="edit-page-preview-toggle"
-          class="text-sm border rounded px-3 py-1 hover:bg-gray-50"
-          @click="showPreview = !showPreview"
-        >
-          {{ showPreview ? "Back to editor" : "Preview" }}
-        </button>
+      <h2 class="text-lg font-semibold">Content</h2>
+      <div class="grid gap-4 lg:grid-cols-2 items-start">
+        <RichTextEditor v-model="content" />
+        <div
+          data-testid="edit-page-preview"
+          class="prose max-w-none border rounded-lg p-4 min-h-[500px] max-h-[75vh] overflow-auto"
+          v-html="content"
+        ></div>
       </div>
-      <RichTextEditor v-show="!showPreview" v-model="content" />
-      <div
-        v-if="showPreview"
-        data-testid="edit-page-preview"
-        class="prose max-w-none border rounded-lg p-4 min-h-[500px] overflow-auto"
-        v-html="content"
-      ></div>
       <p v-if="error" class="text-red-700">{{ error }}</p>
       <div class="flex gap-2 justify-end">
         <button
