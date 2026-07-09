@@ -60,4 +60,27 @@ describe("RichTextEditor", () => {
       String(args[0]).includes('src="http://x/img.png"'),
     )).toBe(true);
   });
+
+  it("shows the markdown equivalent when switching to markdown mode", async () => {
+    const wrapper = mount(RichTextEditor, { props: { modelValue: "<h1>Title</h1><p><strong>bold</strong></p>" } });
+    await wrapper.vm.$nextTick();
+    await wrapper.find('[data-testid="editor-mode-markdown"]').trigger("click");
+    const textarea = wrapper.find('[data-testid="editor-markdown-textarea"]');
+    expect(textarea.exists()).toBe(true);
+    expect((textarea.element as HTMLTextAreaElement).value).toContain("# Title");
+    expect((textarea.element as HTMLTextAreaElement).value).toContain("**bold**");
+  });
+
+  it("emits converted HTML when markdown is edited", async () => {
+    vi.useFakeTimers();
+    const wrapper = mount(RichTextEditor, { props: { modelValue: "<p>hi</p>" } });
+    await wrapper.vm.$nextTick();
+    await wrapper.find('[data-testid="editor-mode-markdown"]').trigger("click");
+    await wrapper.find('[data-testid="editor-markdown-textarea"]').setValue("# Hello");
+    vi.advanceTimersByTime(400);
+    await wrapper.vm.$nextTick();
+    const emissions = wrapper.emitted("update:modelValue")!;
+    expect(String(emissions[emissions.length - 1][0])).toContain("<h1>Hello</h1>");
+    vi.useRealTimers();
+  });
 });

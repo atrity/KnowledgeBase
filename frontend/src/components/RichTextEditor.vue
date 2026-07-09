@@ -8,6 +8,8 @@ import TableRow from "@tiptap/extension-table-row";
 import TableCell from "@tiptap/extension-table-cell";
 import TableHeader from "@tiptap/extension-table-header";
 import Youtube from "@tiptap/extension-youtube";
+import { marked } from "marked";
+import TurndownService from "turndown";
 import { apiClient } from "../api/client";
 
 const props = defineProps<{ modelValue: string }>();
@@ -15,6 +17,14 @@ const emit = defineEmits<{ (e: "update:modelValue", value: string): void }>();
 
 const uploading = ref(false);
 const uploadError = ref("");
+
+const mode = ref<"rich" | "markdown">("rich");
+const markdownText = ref("");
+const markdownError = ref("");
+let markdownTimer: ReturnType<typeof setTimeout> | undefined;
+
+const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
+turndown.keep(["iframe", "table", "img"]);
 
 const editor = useEditor({
   content: props.modelValue,
@@ -87,6 +97,34 @@ function insertTable() {
   editor.value?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
 }
 
+function applyMarkdown() {
+  try {
+    const html = marked.parse(markdownText.value, { async: false }) as string;
+    markdownError.value = "";
+    emit("update:modelValue", html);
+  } catch {
+    markdownError.value = "Could not convert markdown — last valid content kept.";
+  }
+}
+
+function onMarkdownInput() {
+  clearTimeout(markdownTimer);
+  markdownTimer = setTimeout(applyMarkdown, 300);
+}
+
+function switchMode(next: "rich" | "markdown") {
+  if (next === mode.value) return;
+  if (next === "markdown") {
+    markdownText.value = turndown.turndown(editor.value?.getHTML() ?? props.modelValue);
+  } else {
+    clearTimeout(markdownTimer);
+    applyMarkdown();
+    const html = marked.parse(markdownText.value, { async: false }) as string;
+    editor.value?.commands.setContent(html, false);
+  }
+  mode.value = next;
+}
+
 function btnClass(active = false) {
   return [
     "px-2 py-1 rounded text-sm leading-none",
@@ -99,7 +137,25 @@ defineExpose({ uploadImage });
 
 <template>
   <div class="border rounded-lg bg-white">
-    <div v-if="editor" class="flex flex-wrap items-center gap-1 border-b p-2 sticky top-0 bg-white rounded-t-lg z-10">
+    <div class="flex items-center gap-1 border-b p-2 bg-gray-50 rounded-t-lg text-sm">
+      <button
+        type="button"
+        data-testid="editor-mode-rich"
+        :class="btnClass(mode === 'rich')"
+        @click="switchMode('rich')"
+      >
+        Rich text
+      </button>
+      <button
+        type="button"
+        data-testid="editor-mode-markdown"
+        :class="btnClass(mode === 'markdown')"
+        @click="switchMode('markdown')"
+      >
+        Markdown
+      </button>
+    </div>
+    <div v-if="editor && mode === 'rich'" class="flex flex-wrap items-center gap-1 border-b p-2 sticky top-0 bg-white z-10">
       <button type="button" :class="btnClass(editor.isActive('paragraph'))" title="Paragraph" @click="editor.chain().focus().setParagraph().run()">¶</button>
       <button type="button" data-testid="toolbar-h1" :class="btnClass(editor.isActive('heading', { level: 1 }))" title="Heading 1" @click="editor.chain().focus().toggleHeading({ level: 1 }).run()">H1</button>
       <button type="button" data-testid="toolbar-h2" :class="btnClass(editor.isActive('heading', { level: 2 }))" title="Heading 2" @click="editor.chain().focus().toggleHeading({ level: 2 }).run()">H2</button>
@@ -124,7 +180,7 @@ defineExpose({ uploadImage });
       <button type="button" data-testid="toolbar-undo" :class="btnClass()" title="Undo" @click="editor.chain().focus().undo().run()">↺</button>
       <button type="button" data-testid="toolbar-redo" :class="btnClass()" title="Redo" @click="editor.chain().focus().redo().run()">↻</button>
     </div>
-    <div v-if="editor?.isActive('table')" class="flex flex-wrap items-center gap-1 border-b p-2 bg-gray-50 text-sm">
+    <div v-if="mode === 'rich' && editor?.isActive('table')" class="flex flex-wrap items-center gap-1 border-b p-2 bg-gray-50 text-sm">
       <button type="button" :class="btnClass()" @click="editor!.chain().focus().addRowAfter().run()">+ Row</button>
       <button type="button" :class="btnClass()" @click="editor!.chain().focus().addColumnAfter().run()">+ Column</button>
       <button type="button" :class="btnClass()" @click="editor!.chain().focus().deleteRow().run()">− Row</button>
@@ -134,6 +190,16 @@ defineExpose({ uploadImage });
     <p v-if="uploadError" data-testid="editor-upload-error" class="text-red-700 text-sm px-4 pt-2">
       {{ uploadError }}
     </p>
-    <editor-content :editor="editor" class="max-h-[75vh] overflow-y-auto" />
+    <editor-content v-show="mode === 'rich'" :editor="editor" class="max-h-[75vh] overflow-y-auto" />
+    <p v-if="markdownError" data-testid="editor-markdown-error" class="text-red-700 text-sm px-4 pt-2">
+      {{ markdownError }}
+    </p>
+    <textarea
+      v-if="mode === 'markdown'"
+      data-testid="editor-markdown-textarea"
+      v-model="markdownText"
+      class="w-full font-mono text-sm p-4 min-h-[500px] max-h-[75vh] focus:outline-none resize-y"
+      @input="onMarkdownInput"
+    ></textarea>
   </div>
 </template>
