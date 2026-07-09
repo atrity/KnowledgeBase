@@ -41,3 +41,30 @@ def test_upload_image_returns_url(session):
     assert response.status_code == 200
     assert response.json()["url"] == "https://minio.local/bucket/abc.png"
     app.dependency_overrides.clear()
+
+
+def test_upload_video_returns_url(session):
+    editor = _editor(session)
+    client = _client(session)
+    with patch("app.api.uploads.upload_file", return_value="https://minio.local/bucket/v.mp4"):
+        response = client.post(
+            "/uploads/video",
+            files={"file": ("v.mp4", io.BytesIO(b"fake-video-bytes"), "video/mp4")},
+            headers={"Authorization": f"Bearer {create_access_token(editor.id)}"},
+        )
+    assert response.status_code == 200
+    assert response.json()["url"] == "https://minio.local/bucket/v.mp4"
+    app.dependency_overrides.clear()
+
+
+def test_upload_video_rejects_non_video_content_type(session):
+    editor = _editor(session)
+    client = _client(session)
+    response = client.post(
+        "/uploads/video",
+        files={"file": ("x.png", io.BytesIO(b"fake"), "image/png")},
+        headers={"Authorization": f"Bearer {create_access_token(editor.id)}"},
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Only video files are accepted"
+    app.dependency_overrides.clear()
