@@ -11,6 +11,8 @@ import Youtube from "@tiptap/extension-youtube";
 import { marked } from "marked";
 import TurndownService from "turndown";
 import { apiClient } from "../api/client";
+import { VideoNode } from "../editor/VideoNode";
+import { VimeoNode } from "../editor/VimeoNode";
 
 const props = defineProps<{ modelValue: string }>();
 const emit = defineEmits<{ (e: "update:modelValue", value: string): void }>();
@@ -24,7 +26,7 @@ const markdownError = ref("");
 let markdownTimer: ReturnType<typeof setTimeout> | undefined;
 
 const turndown = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced" });
-turndown.keep(["iframe", "table", "img"]);
+turndown.keep(["iframe", "table", "img", "video"]);
 
 const editor = useEditor({
   content: props.modelValue,
@@ -36,6 +38,8 @@ const editor = useEditor({
     TableCell,
     TableHeader,
     Youtube,
+    VideoNode,
+    VimeoNode,
   ],
   editorProps: {
     attributes: {
@@ -86,11 +90,73 @@ function insertImage() {
   input.click();
 }
 
-function insertVideo() {
-  const url = window.prompt("YouTube URL:");
-  if (url) {
-    editor.value?.chain().focus().setYoutubeVideo({ src: url }).run();
+const showVideoPanel = ref(false);
+const videoUrl = ref("");
+const videoError = ref("");
+const UNSUPPORTED_VIDEO_MSG =
+  "Unsupported video URL — use YouTube, Vimeo, or a direct video file link (.mp4/.webm/.ogg)";
+
+function toggleVideoPanel() {
+  showVideoPanel.value = !showVideoPanel.value;
+  videoError.value = "";
+}
+
+function embedVideo() {
+  const url = videoUrl.value.trim();
+  videoError.value = "";
+  if (!url) return;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    videoError.value = UNSUPPORTED_VIDEO_MSG;
+    return;
   }
+  const host = parsed.hostname.toLowerCase();
+  if (host === "youtu.be" || host === "youtube.com" || host.endsWith(".youtube.com")) {
+    editor.value?.chain().focus().setYoutubeVideo({ src: url }).run();
+  } else if (host === "vimeo.com" || host.endsWith(".vimeo.com")) {
+    const match = parsed.pathname.match(/(\d+)/);
+    if (!match) {
+      videoError.value = UNSUPPORTED_VIDEO_MSG;
+      return;
+    }
+    editor.value?.chain().focus().setVimeoVideo({ src: `https://player.vimeo.com/video/${match[1]}` }).run();
+  } else if (/\.(mp4|webm|ogg)$/i.test(parsed.pathname)) {
+    editor.value?.chain().focus().setVideo({ src: url }).run();
+  } else {
+    videoError.value = UNSUPPORTED_VIDEO_MSG;
+    return;
+  }
+  videoUrl.value = "";
+  showVideoPanel.value = false;
+}
+
+async function uploadVideo(file: File) {
+  uploadError.value = "";
+  uploading.value = true;
+  try {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await apiClient.post("/uploads/video", formData);
+    editor.value?.chain().focus().setVideo({ src: response.data.url }).run();
+    showVideoPanel.value = false;
+  } catch {
+    uploadError.value = "Video upload failed. Please try again.";
+  } finally {
+    uploading.value = false;
+  }
+}
+
+function pickVideoFile() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "video/*";
+  input.onchange = () => {
+    const file = input.files?.[0];
+    if (file) uploadVideo(file);
+  };
+  input.click();
 }
 
 function insertTable() {
@@ -132,7 +198,7 @@ function btnClass(active = false) {
   ];
 }
 
-defineExpose({ uploadImage });
+defineExpose({ uploadImage, uploadVideo });
 </script>
 
 <template>
@@ -174,7 +240,7 @@ defineExpose({ uploadImage });
       <button type="button" data-testid="toolbar-image" :class="btnClass()" :disabled="uploading" title="Upload image" @click="insertImage">
         {{ uploading ? "Uploading…" : "🖼 Image" }}
       </button>
-      <button type="button" data-testid="toolbar-video" :class="btnClass()" title="Embed YouTube video" @click="insertVideo">▶ Video</button>
+      <button type="button" data-testid="toolbar-video" :class="btnClass(showVideoPanel)" title="Insert video" @click="toggleVideoPanel">▶ Video</button>
       <button type="button" data-testid="toolbar-table" :class="btnClass()" title="Insert table" @click="insertTable">⊞ Table</button>
       <span class="w-px h-5 bg-gray-200 mx-1"></span>
       <button type="button" data-testid="toolbar-undo" :class="btnClass()" title="Undo" @click="editor.chain().focus().undo().run()">↺</button>
@@ -186,6 +252,29 @@ defineExpose({ uploadImage });
       <button type="button" :class="btnClass()" @click="editor!.chain().focus().deleteRow().run()">− Row</button>
       <button type="button" :class="btnClass()" @click="editor!.chain().focus().deleteColumn().run()">− Column</button>
       <button type="button" :class="[btnClass(), 'text-red-700']" @click="editor!.chain().focus().deleteTable().run()">Delete table</button>
+    </div>
+    <div v-if="showVideoPanel && mode === 'rich'" class="flex flex-wrap items-center gap-2 border-b p-2 bg-gray-50 text-sm">
+      <input
+        v-model="videoUrl"
+        data-testid="video-url-input"
+        type="url"
+        placeholder="YouTube / Vimeo / direct .mp4 URL"
+        class="flex-1 min-w-48 border rounded px-2 py-1"
+        @keydown.enter.prevent="embedVideo"
+      />
+      <button type="button" data-testid="video-embed-button" class="border rounded px-3 py-1 hover:bg-gray-100" @click="embedVideo">
+        Embed
+      </button>
+      <button
+        type="button"
+        data-testid="video-upload-button"
+        class="border rounded px-3 py-1 hover:bg-gray-100"
+        :disabled="uploading"
+        @click="pickVideoFile"
+      >
+        {{ uploading ? "Uploading…" : "Upload video…" }}
+      </button>
+      <p v-if="videoError" data-testid="video-url-error" class="w-full text-red-700">{{ videoError }}</p>
     </div>
     <p v-if="uploadError" data-testid="editor-upload-error" class="text-red-700 text-sm px-4 pt-2">
       {{ uploadError }}

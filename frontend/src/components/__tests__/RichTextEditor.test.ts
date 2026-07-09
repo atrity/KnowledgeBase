@@ -83,4 +83,44 @@ describe("RichTextEditor", () => {
     expect(String(emissions[emissions.length - 1][0])).toContain("<h1>Hello</h1>");
     vi.useRealTimers();
   });
+
+  it("embeds a Vimeo URL as a player.vimeo.com iframe", async () => {
+    const wrapper = mountEditor();
+    await wrapper.vm.$nextTick();
+    await wrapper.find('[data-testid="toolbar-video"]').trigger("click");
+    await wrapper.find('[data-testid="video-url-input"]').setValue("https://vimeo.com/123456");
+    await wrapper.find('[data-testid="video-embed-button"]').trigger("click");
+    const emissions = wrapper.emitted("update:modelValue")!;
+    expect(String(emissions[emissions.length - 1][0])).toContain("https://player.vimeo.com/video/123456");
+  });
+
+  it("inserts a video element for a direct .mp4 URL", async () => {
+    const wrapper = mountEditor();
+    await wrapper.vm.$nextTick();
+    await wrapper.find('[data-testid="toolbar-video"]').trigger("click");
+    await wrapper.find('[data-testid="video-url-input"]').setValue("https://cdn.example.com/movie.mp4");
+    await wrapper.find('[data-testid="video-embed-button"]').trigger("click");
+    const emissions = wrapper.emitted("update:modelValue")!;
+    expect(String(emissions[emissions.length - 1][0])).toContain("<video");
+    expect(String(emissions[emissions.length - 1][0])).toContain("movie.mp4");
+  });
+
+  it("shows an error for unsupported video URLs and inserts nothing", async () => {
+    const wrapper = mountEditor();
+    await wrapper.vm.$nextTick();
+    await wrapper.find('[data-testid="toolbar-video"]').trigger("click");
+    await wrapper.find('[data-testid="video-url-input"]').setValue("https://example.com/watch?v=1");
+    await wrapper.find('[data-testid="video-embed-button"]').trigger("click");
+    expect(wrapper.find('[data-testid="video-url-error"]').text()).toContain("Unsupported video URL");
+  });
+
+  it("uploads a video file and inserts the returned URL", async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { url: "http://x/clip.webm" } });
+    const wrapper = mountEditor();
+    await wrapper.vm.$nextTick();
+    await (wrapper.vm as any).uploadVideo(new File(["v"], "clip.webm", { type: "video/webm" }));
+    await flushPromises();
+    expect(apiClient.post).toHaveBeenCalledWith("/uploads/video", expect.any(FormData));
+    expect(wrapper.emitted("update:modelValue")!.some((args) => String(args[0]).includes("clip.webm"))).toBe(true);
+  });
 });
