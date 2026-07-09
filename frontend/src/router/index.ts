@@ -15,6 +15,18 @@ export const router = createRouter({
       meta: { public: true },
     },
     {
+      path: "/preview/:theme",
+      name: "preview-home",
+      component: HomeView,
+      meta: { public: true },
+    },
+    {
+      path: "/preview/:theme/pages/:slug",
+      name: "preview-page",
+      component: () => import("../views/PageView.vue"),
+      meta: { public: true },
+    },
+    {
       path: "/search",
       name: "search",
       component: () => import("../views/SearchView.vue"),
