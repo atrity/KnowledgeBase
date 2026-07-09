@@ -13,9 +13,13 @@ import TurndownService from "turndown";
 import { apiClient } from "../api/client";
 import { VideoNode } from "../editor/VideoNode";
 import { VimeoNode } from "../editor/VimeoNode";
+import { EmbedNode } from "../editor/EmbedNode";
+import { useSettingsStore } from "../stores/settings";
 
 const props = defineProps<{ modelValue: string }>();
 const emit = defineEmits<{ (e: "update:modelValue", value: string): void }>();
+
+const settingsStore = useSettingsStore();
 
 const uploading = ref(false);
 const uploadError = ref("");
@@ -40,6 +44,7 @@ const editor = useEditor({
     Youtube,
     VideoNode,
     VimeoNode,
+    EmbedNode,
   ],
   editorProps: {
     attributes: {
@@ -121,6 +126,12 @@ function embedVideo() {
     } else {
       editor.value?.chain().focus().setVideo({ src: url }).run();
     }
+  } else if (
+    settingsStore.trustedIframeHosts.some(
+      (trusted) => host === trusted.toLowerCase() || host.endsWith("." + trusted.toLowerCase()),
+    )
+  ) {
+    editor.value?.chain().focus().setIframeEmbed({ src: url }).run();
   } else {
     editor.value?.chain().focus().setVideo({ src: url }).run();
   }

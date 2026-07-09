@@ -1,18 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import RichTextEditor from "../RichTextEditor.vue";
 import { apiClient } from "../../api/client";
+import { useSettingsStore } from "../../stores/settings";
 
 vi.mock("../../api/client", () => ({
-  apiClient: { post: vi.fn() },
+  apiClient: { post: vi.fn(), get: vi.fn(), put: vi.fn() },
 }));
 
+let pinia: ReturnType<typeof createPinia>;
+
 function mountEditor() {
-  return mount(RichTextEditor, { props: { modelValue: "<p>hi</p>" } });
+  return mount(RichTextEditor, { props: { modelValue: "<p>hi</p>" }, global: { plugins: [pinia] } });
 }
 
 describe("RichTextEditor", () => {
   beforeEach(() => {
+    pinia = createPinia();
+    setActivePinia(pinia);
     vi.mocked(apiClient.post).mockReset();
   });
 
@@ -115,6 +121,32 @@ describe("RichTextEditor", () => {
     await wrapper.find('[data-testid="video-url-input"]').setValue("not a url");
     await wrapper.find('[data-testid="video-embed-button"]').trigger("click");
     expect(wrapper.find('[data-testid="video-url-error"]').text()).toContain("valid URL");
+  });
+
+  it("embeds an iframe for URLs from admin-trusted hosts", async () => {
+    useSettingsStore().trustedIframeHosts = ["scribehow.com"];
+    const wrapper = mountEditor();
+    await wrapper.vm.$nextTick();
+    await wrapper.find('[data-testid="toolbar-video"]').trigger("click");
+    await wrapper.find('[data-testid="video-url-input"]').setValue(
+      "https://scribehow.com/embed-preview/Some_Guide?as=video",
+    );
+    await wrapper.find('[data-testid="video-embed-button"]').trigger("click");
+    const emissions = wrapper.emitted("update:modelValue")!;
+    const html = String(emissions[emissions.length - 1][0]);
+    expect(html).toContain("<iframe");
+    expect(html).toContain("scribehow.com/embed-preview/Some_Guide");
+  });
+
+  it("still uses a video tag for hosts that are not trusted", async () => {
+    useSettingsStore().trustedIframeHosts = ["scribehow.com"];
+    const wrapper = mountEditor();
+    await wrapper.vm.$nextTick();
+    await wrapper.find('[data-testid="toolbar-video"]').trigger("click");
+    await wrapper.find('[data-testid="video-url-input"]').setValue("https://cdn.example.com/movie.mp4");
+    await wrapper.find('[data-testid="video-embed-button"]').trigger("click");
+    const emissions = wrapper.emitted("update:modelValue")!;
+    expect(String(emissions[emissions.length - 1][0])).toContain("<video");
   });
 
   it("uploads a video file and inserts the returned URL", async () => {
