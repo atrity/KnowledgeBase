@@ -25,6 +25,7 @@ const content = ref("");
 const loading = ref(true);
 const error = ref("");
 const isPendingReview = ref(false);
+const showPreview = ref(false);
 
 const ACTIVE_DRAFT_STATUSES = ["draft", "pending_review", "rejected"];
 
@@ -111,7 +112,7 @@ async function handleSubmitForReview() {
 </script>
 
 <template>
-  <main class="p-8 max-w-4xl mx-auto flex flex-col gap-4">
+  <main class="p-8 max-w-7xl mx-auto flex flex-col gap-4">
     <router-link :to="backTo" class="text-sm text-blue-600">← Back</router-link>
     <h1 class="text-2xl font-bold">Edit Page</h1>
     <p v-if="loading">Loading...</p>
@@ -146,10 +147,24 @@ async function handleSubmitForReview() {
         placeholder="SEO description (optional)"
         class="border rounded px-3 py-2"
       ></textarea>
-      <div class="grid grid-cols-2 gap-4">
-        <RichTextEditor v-model="content" />
-        <div data-testid="edit-page-preview" class="prose max-w-none border rounded p-4 overflow-auto" v-html="content"></div>
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-semibold">Content</h2>
+        <button
+          type="button"
+          data-testid="edit-page-preview-toggle"
+          class="text-sm border rounded px-3 py-1 hover:bg-gray-50"
+          @click="showPreview = !showPreview"
+        >
+          {{ showPreview ? "Back to editor" : "Preview" }}
+        </button>
       </div>
+      <RichTextEditor v-show="!showPreview" v-model="content" />
+      <div
+        v-if="showPreview"
+        data-testid="edit-page-preview"
+        class="prose max-w-none border rounded-lg p-4 min-h-[500px] overflow-auto"
+        v-html="content"
+      ></div>
       <p v-if="error" class="text-red-700">{{ error }}</p>
       <div class="flex gap-2 justify-end">
         <button
