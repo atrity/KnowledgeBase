@@ -97,3 +97,25 @@ def test_sanitize_allows_trusted_video_iframe_not_selfclosing_form():
     result = sanitize_html(html)
     assert "iframe" in result
     assert "youtube.com" in result
+
+
+def test_video_tag_with_src_and_controls_survives():
+    html = '<video src="https://fileshare.profit365.in/knowledge-base-uploads/a.mp4" controls="true"></video>'
+    result = sanitize_html(html)
+    assert "<video" in result
+    assert 'src="https://fileshare.profit365.in/knowledge-base-uploads/a.mp4"' in result
+    assert "controls" in result
+
+
+def test_video_event_handler_attributes_are_stripped():
+    html = '<video src="https://example.com/a.mp4" onerror="alert(1)" controls></video>'
+    result = sanitize_html(html)
+    assert "onerror" not in result
+    assert "<video" in result
+
+
+def test_untrusted_iframe_still_stripped_after_video_support():
+    html = '<iframe src="https://evil.example.com/embed"></iframe><video src="https://example.com/a.mp4" controls></video>'
+    result = sanitize_html(html)
+    assert "evil.example.com" not in result
+    assert "<video" in result
