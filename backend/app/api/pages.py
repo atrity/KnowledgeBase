@@ -9,6 +9,7 @@ from app.models.page import Page, PageVersion
 from app.models.analytics import PageViewEvent, FailedSearchQuery, Rating
 from app.schemas.page import CreatePageRequest, UpdateDraftRequest, UpdatePageDetailsRequest
 from app.schemas.analytics import RatingRequest
+from app.api.settings import get_trusted_iframe_hosts
 from app.services.sanitize import sanitize_html
 
 router = APIRouter(prefix="/pages", tags=["pages"])
@@ -48,7 +49,7 @@ def create_page(
 
     version = PageVersion(
         page_id=page.id,
-        content_html=sanitize_html(payload.content_html),
+        content_html=sanitize_html(payload.content_html, extra_iframe_hosts=get_trusted_iframe_hosts(session)),
         status="draft",
         author_id=user.id,
         version_number=1,
@@ -74,7 +75,7 @@ def update_draft(
         raise HTTPException(status_code=404, detail="No editable draft found for this page")
     if draft.status not in ("draft", "rejected"):
         raise HTTPException(status_code=409, detail="Draft is not editable in its current status")
-    draft.content_html = sanitize_html(payload.content_html)
+    draft.content_html = sanitize_html(payload.content_html, extra_iframe_hosts=get_trusted_iframe_hosts(session))
     draft.status = "draft"
     session.add(draft)
     session.commit()

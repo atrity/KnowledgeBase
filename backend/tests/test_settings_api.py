@@ -33,7 +33,7 @@ def test_get_site_settings_defaults_to_classic(session):
     client = _client(session)
     response = client.get("/settings/site")
     assert response.status_code == 200
-    assert response.json() == {"public_theme": "classic"}
+    assert response.json()["public_theme"] == "classic"
     app.dependency_overrides.clear()
 
 
@@ -46,7 +46,7 @@ def test_admin_can_update_theme_and_public_reads_it_back(session):
         headers={"Authorization": f"Bearer {create_access_token(admin.id)}"},
     )
     assert response.status_code == 200
-    assert client.get("/settings/site").json() == {"public_theme": "klevu"}
+    assert client.get("/settings/site").json()["public_theme"] == "klevu"
     app.dependency_overrides.clear()
 
 
@@ -71,4 +71,50 @@ def test_invalid_theme_rejected(session):
         headers={"Authorization": f"Bearer {create_access_token(admin.id)}"},
     )
     assert response.status_code == 422
+    app.dependency_overrides.clear()
+
+
+def test_get_settings_includes_empty_hosts_by_default(session):
+    client = _client(session)
+    body = client.get("/settings/site").json()
+    assert body["trusted_iframe_hosts"] == []
+    app.dependency_overrides.clear()
+
+
+def test_admin_can_add_trusted_hosts_and_they_round_trip(session):
+    admin = _user_with_role(session, "hosts-admin@example.com", "admin")
+    client = _client(session)
+    response = client.put(
+        "/settings/site",
+        json={"trusted_iframe_hosts": ["ScribeHow.com", "scribehow.com", "loom.com"]},
+        headers={"Authorization": f"Bearer {create_access_token(admin.id)}"},
+    )
+    assert response.status_code == 200
+    body = client.get("/settings/site").json()
+    assert body["trusted_iframe_hosts"] == ["scribehow.com", "loom.com"]
+    app.dependency_overrides.clear()
+
+
+def test_invalid_hostname_rejected(session):
+    admin = _user_with_role(session, "hosts-admin2@example.com", "admin")
+    client = _client(session)
+    response = client.put(
+        "/settings/site",
+        json={"trusted_iframe_hosts": ["https://scribehow.com/x"]},
+        headers={"Authorization": f"Bearer {create_access_token(admin.id)}"},
+    )
+    assert response.status_code == 422
+    assert "Invalid hostname" in response.json()["detail"]
+    app.dependency_overrides.clear()
+
+
+def test_theme_only_update_leaves_hosts_untouched(session):
+    admin = _user_with_role(session, "hosts-admin3@example.com", "admin")
+    client = _client(session)
+    headers = {"Authorization": f"Bearer {create_access_token(admin.id)}"}
+    client.put("/settings/site", json={"trusted_iframe_hosts": ["scribehow.com"]}, headers=headers)
+    client.put("/settings/site", json={"public_theme": "klevu"}, headers=headers)
+    body = client.get("/settings/site").json()
+    assert body["public_theme"] == "klevu"
+    assert body["trusted_iframe_hosts"] == ["scribehow.com"]
     app.dependency_overrides.clear()

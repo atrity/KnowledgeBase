@@ -6,6 +6,7 @@ from app.core.deps import get_current_user, require_roles
 from app.models.user import User
 from app.models.page import Page, PageVersion
 from app.schemas.review import RejectRequest, EditRejectRequest, EditPublishRequest
+from app.api.settings import get_trusted_iframe_hosts
 from app.services.sanitize import sanitize_html
 
 router = APIRouter(prefix="/review", tags=["review"])
@@ -88,7 +89,7 @@ def edit_reject(
     _: None = Depends(require_roles("reviewer", "admin")),
 ):
     version = _get_reviewable_version(session, version_id, reviewer)
-    version.content_html = sanitize_html(payload.content_html)
+    version.content_html = sanitize_html(payload.content_html, extra_iframe_hosts=get_trusted_iframe_hosts(session))
     version.status = "rejected"
     version.reviewer_id = reviewer.id
     version.reviewer_comment = payload.comment
@@ -121,7 +122,7 @@ def edit_publish(
 ):
     version = _get_reviewable_version(session, version_id, reviewer)
     if payload.content_html is not None:
-        version.content_html = sanitize_html(payload.content_html)
+        version.content_html = sanitize_html(payload.content_html, extra_iframe_hosts=get_trusted_iframe_hosts(session))
     version.reviewer_id = reviewer.id
     version.reviewed_at = datetime.now(timezone.utc)
     _promote_to_published(session, version)
