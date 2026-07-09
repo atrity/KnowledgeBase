@@ -17,6 +17,8 @@ export const VideoNode = Node.create({
     return {
       src: { default: null },
       controls: { default: "true" },
+      controlslist: { default: "nodownload" },
+      disablepictureinpicture: { default: "true" },
     };
   },
 

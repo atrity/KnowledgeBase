@@ -94,24 +94,27 @@ describe("RichTextEditor", () => {
     expect(String(emissions[emissions.length - 1][0])).toContain("https://player.vimeo.com/video/123456");
   });
 
-  it("inserts a video element for a direct .mp4 URL", async () => {
+  it("inserts a video element with download/PiP disabled for any non-YouTube/Vimeo URL", async () => {
     const wrapper = mountEditor();
     await wrapper.vm.$nextTick();
     await wrapper.find('[data-testid="toolbar-video"]').trigger("click");
-    await wrapper.find('[data-testid="video-url-input"]').setValue("https://cdn.example.com/movie.mp4");
+    await wrapper.find('[data-testid="video-url-input"]').setValue("https://cdn.example.com/stream/movie");
     await wrapper.find('[data-testid="video-embed-button"]').trigger("click");
     const emissions = wrapper.emitted("update:modelValue")!;
-    expect(String(emissions[emissions.length - 1][0])).toContain("<video");
-    expect(String(emissions[emissions.length - 1][0])).toContain("movie.mp4");
+    const html = String(emissions[emissions.length - 1][0]);
+    expect(html).toContain("<video");
+    expect(html).toContain("cdn.example.com/stream/movie");
+    expect(html).toContain('controlslist="nodownload"');
+    expect(html).toContain("disablepictureinpicture");
   });
 
-  it("shows an error for unsupported video URLs and inserts nothing", async () => {
+  it("shows an error for text that is not a URL and inserts nothing", async () => {
     const wrapper = mountEditor();
     await wrapper.vm.$nextTick();
     await wrapper.find('[data-testid="toolbar-video"]').trigger("click");
-    await wrapper.find('[data-testid="video-url-input"]').setValue("https://example.com/watch?v=1");
+    await wrapper.find('[data-testid="video-url-input"]').setValue("not a url");
     await wrapper.find('[data-testid="video-embed-button"]').trigger("click");
-    expect(wrapper.find('[data-testid="video-url-error"]').text()).toContain("Unsupported video URL");
+    expect(wrapper.find('[data-testid="video-url-error"]').text()).toContain("valid URL");
   });
 
   it("uploads a video file and inserts the returned URL", async () => {

@@ -119,3 +119,10 @@ def test_untrusted_iframe_still_stripped_after_video_support():
     result = sanitize_html(html)
     assert "evil.example.com" not in result
     assert "<video" in result
+
+
+def test_video_download_and_pip_suppression_attributes_survive():
+    html = '<video src="https://example.com/a.mp4" controls="true" controlslist="nodownload" disablepictureinpicture="true"></video>'
+    result = sanitize_html(html)
+    assert 'controlslist="nodownload"' in result
+    assert "disablepictureinpicture" in result

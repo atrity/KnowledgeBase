@@ -93,8 +93,7 @@ function insertImage() {
 const showVideoPanel = ref(false);
 const videoUrl = ref("");
 const videoError = ref("");
-const UNSUPPORTED_VIDEO_MSG =
-  "Unsupported video URL — use YouTube, Vimeo, or a direct video file link (.mp4/.webm/.ogg)";
+const INVALID_URL_MSG = "Please enter a valid URL.";
 
 function toggleVideoPanel() {
   showVideoPanel.value = !showVideoPanel.value;
@@ -109,7 +108,7 @@ function embedVideo() {
   try {
     parsed = new URL(url);
   } catch {
-    videoError.value = UNSUPPORTED_VIDEO_MSG;
+    videoError.value = INVALID_URL_MSG;
     return;
   }
   const host = parsed.hostname.toLowerCase();
@@ -117,16 +116,13 @@ function embedVideo() {
     editor.value?.chain().focus().setYoutubeVideo({ src: url }).run();
   } else if (host === "vimeo.com" || host.endsWith(".vimeo.com")) {
     const match = parsed.pathname.match(/(\d+)/);
-    if (!match) {
-      videoError.value = UNSUPPORTED_VIDEO_MSG;
-      return;
+    if (match) {
+      editor.value?.chain().focus().setVimeoVideo({ src: `https://player.vimeo.com/video/${match[1]}` }).run();
+    } else {
+      editor.value?.chain().focus().setVideo({ src: url }).run();
     }
-    editor.value?.chain().focus().setVimeoVideo({ src: `https://player.vimeo.com/video/${match[1]}` }).run();
-  } else if (/\.(mp4|webm|ogg)$/i.test(parsed.pathname)) {
-    editor.value?.chain().focus().setVideo({ src: url }).run();
   } else {
-    videoError.value = UNSUPPORTED_VIDEO_MSG;
-    return;
+    editor.value?.chain().focus().setVideo({ src: url }).run();
   }
   videoUrl.value = "";
   showVideoPanel.value = false;
@@ -258,7 +254,7 @@ defineExpose({ uploadImage, uploadVideo });
         v-model="videoUrl"
         data-testid="video-url-input"
         type="url"
-        placeholder="YouTube / Vimeo / direct .mp4 URL"
+        placeholder="YouTube / Vimeo / video URL"
         class="flex-1 min-w-48 border rounded px-2 py-1"
         @keydown.enter.prevent="embedVideo"
       />

@@ -15,7 +15,7 @@ _ALLOWED_ATTRIBUTES = {
     "a": {"href", "title", "target", "rel"},
     "img": {"src", "alt", "title"},
     "iframe": {"src", "width", "height", "frameborder", "allow", "allowfullscreen"},
-    "video": {"src", "controls", "width", "height", "poster", "preload"},
+    "video": {"src", "controls", "controlslist", "disablepictureinpicture", "width", "height", "poster", "preload"},
 }
 
 
